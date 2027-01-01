@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sutra Clipper</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header>
+    <img src="icons/icon.svg" width="31" height="31" alt="">
+    <strong>Sutra</strong>
+    <button class="quiet" id="dashboard">Dashboard <span aria-hidden="true">↗</span></button>
+  </header>
+  <main>
+    <section id="gate" aria-live="polite">
+      <div class="motif" aria-hidden="true"><i></i></div>
+      <h1 id="headline">Connecting to Sutra…</h1>
+      <p id="description">Checking this browser’s session.</p>
+      <button id="login" class="primary" hidden>Sign in to Sutra ↗</button>
+      <button id="refresh" class="quiet" hidden>Check again</button>
+    </section>
+    <form hidden id="capture">
+      <div class="switch" role="group" aria-label="Save as">
+        <button type="button" id="pageMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 15l6-6M14 5l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-5 1M10 19l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 5-1"/></svg>Page</button>
+        <button type="button" id="noteMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5zM13 21v-6h6M9 8h6M9 12h3"/></svg>Note</button>
+      </div>
+      <div class="source" id="source">
+        <div class="orb" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></div>
+        <div class="truncate"><b id="domain"></b><div class="truncate" id="url"></div></div>
+      </div>
+      <label>Title<input id="title" autocomplete="off" maxlength="300" placeholder="Use the first line of your note"></label>
+      <div id="noteGroup" hidden>
+        <label>Note<textarea id="note" rows="4" placeholder="Write something worth remembering…"></textarea></label>
+        <label class="check" id="sourceCheck"><input type="checkbox" id="include">Include source link</label>
+      </div>
+      <div class="details">
+        <label>Collection<select id="collection"><option value="">All signals</option></select></label>
+        <label>Tags <span>· optional</span><input id="tags" placeholder="research, design, read later" autocomplete="off"></label>
+      </div>
+      <small id="collectionWarning" hidden>Collections unavailable. You can still save to All signals.</small>
+      <div id="feedback" role="status" hidden></div>
+      <button class="primary" id="submit" type="submit">
+        <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+        <span id="submitText">Save page</span><kbd id="keys">Ctrl ↵</kbd>
+      </button>
+    </form>
+    <section id="success" hidden aria-live="polite">
+      <div class="motif done" aria-hidden="true"><i></i></div>
+      <h1>Saved to Sutra</h1>
+      <p id="savedText">Your signal is ready in the dashboard.</p>
+      <button id="view" class="primary">Open dashboard ↗</button>
+      <button id="another" class="quiet">New capture</button>
+    </section>
+  </main>
+  <footer hidden id="account"><span class="dot"></span><span class="truncate" id="who"></span></footer>
+</body>
+</html>

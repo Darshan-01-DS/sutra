@@ -1,7 +1,7 @@
 'use client'
 // src/components/ui/ExtensionModal.tsx
 
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
 
 interface ExtensionModalProps {
   open: boolean
@@ -9,8 +9,6 @@ interface ExtensionModalProps {
 }
 
 export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
-  const [copied, setCopied] = useState(false)
-
   useEffect(() => {
     if (!open) return
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -21,10 +19,10 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
   if (!open) return null
 
   const steps = [
-    { num: '01', title: 'Download the extension', body: 'Click the download button to get the Sutra extension ZIP file.' },
-    { num: '02', title: 'Open Chrome Extensions', body: 'Navigate to chrome://extensions in your browser and enable Developer Mode.' },
-    { num: '03', title: 'Load unpacked extension', body: 'Click "Load unpacked" and select the extracted extension folder.' },
-    { num: '04', title: 'Pin and start capturing', body: 'Pin Sutra to your toolbar. Click it on any page to save signals instantly.' },
+    { num: '01', title: 'Download and extract the ZIP', body: 'Keep the extracted folder on your computer.' },
+    { num: '02', title: 'Open Chrome Extensions', body: 'Go to chrome://extensions and enable Developer mode.' },
+    { num: '03', title: 'Load unpacked extension', body: 'Click "Load unpacked" and choose the folder containing manifest.json.' },
+    { num: '04', title: 'Pin and start capturing', body: 'Pin Sutra Clipper and sign in to Sutra in the same Chrome profile.' },
   ]
 
   return (
@@ -43,7 +41,7 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
           border: '1px solid var(--border2)',
           borderRadius: 18,
           padding: 32,
-          maxWidth: 480,
+          maxWidth: 480, maxHeight: '90vh', overflowY: 'auto',
           width: '100%',
           boxShadow: '0 32px 100px rgba(0,0,0,0.7)',
           animation: 'fadeSlideIn 0.2s ease',
@@ -60,8 +58,8 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
               </svg>
             </div>
             <div>
-              <div style={{ fontSize: 17, fontWeight: 500 }}>Sutra Browser Extension</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Save signals from any webpage, instantly</div>
+              <div style={{ fontSize: 17, fontWeight: 500 }}>Sutra Clipper 1.1.0</div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Save pages, selected text and notes</div>
             </div>
           </div>
           <button
@@ -73,10 +71,10 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
         {/* Features */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 24 }}>
           {[
-            { icon: '⚡', label: 'One-click capture' },
-            { icon: '🏷️', label: 'AI auto-tagging' },
+            { icon: '⚡', label: 'Save pages and links' },
+            { icon: '🏷️', label: 'Add tags' },
             { icon: '◇', label: 'Add to collections' },
-            { icon: '★', label: 'Mark as constellation' },
+            { icon: '✎', label: 'Clip selected text' },
           ].map(f => (
             <div key={f.label} style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 16 }}>{f.icon}</span>
@@ -88,7 +86,7 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
         {/* Install steps */}
         <div style={{ marginBottom: 24 }}>
           <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>How to install</div>
-          {steps.map((s, i) => (
+          {steps.map(s => (
             <div key={s.num} style={{ display: 'flex', gap: 12, marginBottom: 12, alignItems: 'flex-start' }}>
               <div style={{ width: 24, height: 24, background: 'var(--accent-bg)', border: '1px solid var(--accent-border)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 9, fontWeight: 600, color: 'var(--accent)', letterSpacing: '0.02em' }}>
                 {s.num}
@@ -104,7 +102,7 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
         {/* CTA */}
         <div style={{ display: 'flex', gap: 10 }}>
           <a
-            href="/sutra-extension.zip"
+            href="/sutra-extension.zip?v=1.1.0"
             download="sutra-extension.zip"
             style={{
               flex: 1, height: 42, background: 'var(--accent)', color: '#0A0A0C',
@@ -133,7 +131,7 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
         </div>
 
         <div style={{ marginTop: 12, fontSize: 11, color: 'var(--text3)', textAlign: 'center', lineHeight: 1.6 }}>
-          Chrome only (Chromium-based browsers supported) · No Chrome Web Store needed
+          Chrome 127 or later · No Chrome Web Store needed
         </div>
       </div>
     </div>

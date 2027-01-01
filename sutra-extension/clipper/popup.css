@@ -1,0 +1,56 @@
+:root{color-scheme:dark;--gold:#dfbf85;--edge:#313136;--muted:#aaa9b1;--ink:#f5f2eb;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:var(--ink);background:#111113}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;width:374px;background:linear-gradient(126deg,#201d18 -18%,#121214 36%,#111113)}
+header,footer,.source,.switch,button,.check{display:flex;align-items:center}
+header{padding:16px 20px 14px;border-bottom:1px solid #ffffff12;gap:9px}
+header strong{font:normal 29px/1 Georgia,serif;letter-spacing:-1.1px;color:#edd8b0}
+header .quiet{margin-left:auto}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none;justify-content:center;gap:7px;font-weight:600}
+button:disabled{opacity:.52;cursor:default}
+button:focus-visible,input:focus,textarea:focus,select:focus{outline:2px solid var(--gold);outline-offset:2px}
+.quiet{color:var(--muted);padding:6px 0;font-weight:500;font-size:13px}
+.quiet:hover{color:var(--gold)}
+.quiet span{font-size:17px}
+main{padding:18px 20px 17px}
+.switch{border-radius:10px;padding:4px;background:#09090b;border:1px solid #28282d}
+.switch button{flex:1;border-radius:7px;height:32px;color:var(--muted);font-size:13px}
+.switch button[aria-pressed=true]{color:var(--gold);background:#2d2922;box-shadow:0 0 0 1px #554634 inset}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.source{margin-top:16px;gap:10px;font-size:13px}
+.orb{background:#27251f;color:var(--gold);display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:50%}
+.truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#url,small{font-size:12px;color:var(--muted)}
+label{display:block;font-size:13px;color:#d5d4d8;margin-top:13px;font-weight:500}
+label span{color:#a19fa7;font-weight:400}
+input:not([type=checkbox]),textarea,select{display:block;width:100%;border-radius:8px;border:1px solid #38383d;background:#1c1c20;padding:9px 11px;margin-top:5px;font-size:14px;color:var(--ink);font-weight:400}
+select{height:40px}
+input::placeholder,textarea::placeholder{color:#95949f}
+textarea{resize:vertical;min-height:76px;max-height:126px;line-height:1.4}
+.check{margin-top:7px;gap:7px;color:var(--muted);font-size:12px}
+input[type=checkbox]{margin:0;accent-color:var(--gold)}
+.primary{width:100%;border-radius:9px;height:44px;color:#211a11;background:var(--gold);margin-top:18px;position:relative;font-size:15px}
+.primary:not(:disabled):hover{background:#efcf96}
+kbd{position:absolute;right:12px;font:12px "Segoe UI",sans-serif;color:#524329}
+footer{border-top:1px solid #ffffff10;padding:11px 20px 14px;font-size:12px;gap:8px;color:var(--muted)}
+.dot{width:6px;height:6px;background:#8fcea2;border-radius:50%}
+section{text-align:center;padding:28px 4px 12px}
+section .quiet{margin:10px auto 0}
+.motif{margin:0 auto 25px;width:45px;height:45px;transform:rotate(45deg);border:1px solid var(--gold);display:grid;place-items:center;box-shadow:0 0 0 7px #ddbd8011,0 0 0 14px #ddbd8009}
+.motif i{width:18px;height:18px;background:var(--gold)}
+.done i{background:none;border:solid var(--gold);border-width:0 2px 2px 0;width:10px;height:20px;margin:-3px 0 0 -3px}
+h1{font:normal 26px Georgia,serif;margin:13px 0 8px;letter-spacing:-.65px}
+p{color:var(--muted);margin:0 auto 24px;max-width:286px;overflow-wrap:anywhere}
+#feedback{margin-top:12px;color:#ffb5a6;font-size:13px}
+#feedback.pending{color:var(--gold)}
+small{display:block;margin-top:6px}
+form:has(#noteMode[aria-pressed=true]) .details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.details input,.details select{width:100%;min-width:0}
+form:has(#noteMode[aria-pressed=true]) textarea{height:78px}
+form:has(#noteMode[aria-pressed=true]) label{margin-top:9px}
+form:has(#noteMode[aria-pressed=true]) .primary{margin-top:13px}
+body:has(#noteMode[aria-pressed=true]) main{padding-block:13px}
+body:has(#noteMode[aria-pressed=true]) .source{margin-top:12px}
+body:has(#noteMode[aria-pressed=true]) footer{padding-block:9px}
+#capture:has(#feedback:not([hidden])) .primary{margin-top:9px}
