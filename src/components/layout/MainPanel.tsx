@@ -23,6 +23,9 @@ interface MainPanelProps {
   onViewModeChange: (m: 'grid' | 'list') => void
   title: string
   subtitle: string
+  intro: boolean
+  onDismissIntro: () => void
+  onReview: () => void
   onSave: (data: any) => Promise<string | null>
   onUploadFile?: (file: File, notes?: string, tags?: string[], collectionIds?: string[]) => Promise<void>
   saving: boolean
@@ -53,7 +56,7 @@ export function MainPanel({
   signals, loading, hasMore, onLoadMore,
   viewMode, onViewModeChange,
   title, subtitle,
-  onSave, onUploadFile, saving,
+  intro, onDismissIntro, onReview, onSave, onUploadFile, saving,
   resurface, onRefresh,
   onOpenDrawer,
   activeCardId,
@@ -234,13 +237,17 @@ export function MainPanel({
       )}
 
       {/* Capture zone */}
+      {intro && <div className="study-intro">
+        <span><strong>Start with one idea.</strong> Paste a link or write a note. Save it, then open it here or find it with Search.</span>
+        <button className="study-link" onClick={onDismissIntro}>Dismiss</button>
+      </div>}
       <CaptureZone onOpen={onOpenDrawer} onSave={onSave} onUploadFile={onUploadFile} saving={saving} captureRef={captureRef} collections={collections} onCreateCollection={onCreateCollection} />
 
       {/* Scrollable content */}
       <div className="content-scroll">
         {/* Resurface banners */}
         {visibleResuface.slice(0,1).map(item => (
-          <ResurfaceBanner
+          <ResurfaceBanner onReview={onReview}
             key={item.signal._id}
             item={item}
             onDismiss={() =>

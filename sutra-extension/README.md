@@ -1,6 +1,6 @@
 # Sutra Clipper
 
-The Sutra dashboard distributes [Sutra Clipper 1.1.0](../public/sutra-extension.zip). Its unpacked source is in [clipper](./clipper). Load that directory directly in Chrome 127 or later. See [installation and permissions](./clipper/README.txt).
+The Sutra dashboard distributes [Sutra Clipper 1.2.0](../public/sutra-extension.zip). Its unpacked source is in [clipper](./clipper). Load that directory directly in Chrome 127 or later. See [installation and permissions](./clipper/README.txt).
 
 The older Vite project and its dist directory are retained for reference. They do not build the current dashboard download.
 

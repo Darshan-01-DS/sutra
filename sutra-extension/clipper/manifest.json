@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sutra Clipper",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minimum_chrome_version": "127",
   "description": "Save pages, links, selections and notes to your Sutra collections.",
   "permissions": [

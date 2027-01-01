@@ -35,11 +35,15 @@
         <label>Note<textarea id="note" rows="4" placeholder="Write something worth remembering…"></textarea></label>
         <label class="check" id="sourceCheck"><input type="checkbox" id="include">Include source link</label>
       </div>
+      <label>Why save this? <span>· optional</span><input id="cue" maxlength="300" autocomplete="off" placeholder="Use in my next project review"></label>
       <div class="details">
         <label>Collection<select id="collection"><option value="">All signals</option></select></label>
         <label>Tags <span>· optional</span><input id="tags" placeholder="research, design, read later" autocomplete="off"></label>
       </div>
       <small id="collectionWarning" hidden>Collections unavailable. You can still save to All signals.</small>
+      <label id="duplicate" class="check" hidden><input type="checkbox" id="anotherCopy">Already saved. Save another copy</label>
+      <label id="draftOption" class="check" hidden><input type="checkbox" id="keep">Restore draft in this tab for 30 min</label>
+      <button id="discard" type="button" class="quiet" hidden>Discard local draft</button>
       <div id="feedback" role="status" hidden></div>
       <button class="primary" id="submit" type="submit">
         <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
@@ -50,7 +54,7 @@
       <div class="motif done" aria-hidden="true"><i></i></div>
       <h1>Saved to Sutra</h1>
       <p id="savedText">Your signal is ready in the dashboard.</p>
-      <button id="view" class="primary">Open dashboard ↗</button>
+      <button id="view" class="primary">Open saved item ↗</button>
       <button id="another" class="quiet">New capture</button>
     </section>
   </main>

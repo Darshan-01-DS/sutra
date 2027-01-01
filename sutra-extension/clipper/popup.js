@@ -9,6 +9,30 @@ $('refresh').onclick = $('another').onclick = () => location.reload()
 if (/Mac/.test(navigator.platform)) $('keys').textContent = '⌘ ↵'
 
 let tabId, owner, url, mode, locked = false
+let requestId = crypto.randomUUID()
+let previous = ''
+let duplicate = false
+const draftKey = () => 'draft:' + tabId
+function values() {
+  return {mode, url, title:$('title').value, content:$('note').value, cue:$('cue').value,
+    includeSource:$('include').checked, tags:$('tags').value, collection:$('collection').value}
+}
+async function remember() {
+  if (!owner || !$('keep').checked || mode !== 'note') return
+  await store.set({[draftKey()]: {owner, draft:values(), requestId, previous, expires:Date.now()+1800000}})
+}
+$('capture').addEventListener('input', () => {
+  if ($('keep').checked) { $('discard').hidden = false; void remember() }
+})
+$('keep').onchange = () => {
+  if (!$('keep').checked) { void store.remove(draftKey()); $('discard').hidden = true }
+}
+$('discard').onclick = async () => {
+  await store.remove(draftKey())
+  $('keep').checked = false
+  $('discard').hidden = true
+  feedback('Local draft removed. The editor stays open.', true)
+}
 const titles = {page:'', note:''}
 function show(id) {
   for (const panel of ['gate','capture','success']) $(panel).hidden = id !== panel
@@ -20,6 +44,8 @@ function setMode(next) {
   $('pageMode').setAttribute('aria-pressed', String(!note))
   $('noteMode').setAttribute('aria-pressed', String(note))
   $('noteGroup').hidden = !note
+  $('draftOption').hidden = !note
+  $('duplicate').hidden = note || !duplicate
   $('note').required = note
   $('sourceCheck').hidden = !url
   $('source').hidden = !url || (note && !$('include').checked)
@@ -52,6 +78,7 @@ async function renderJob(job) {
   }
   lock(false)
   if (job.state === 'done') {
+    if (job.savedId) $('view').onclick = () => open('/dashboard?open=' + encodeURIComponent(job.savedId))
     show('success')
   } else {
     feedback(job.state === 'pending' ? 'Save unconfirmed. Check your dashboard before retrying.' : job.message)
@@ -93,8 +120,28 @@ async function start() {
     titles.note = clip.title
   }
   setMode((fresh && clip.selection) || !url ? 'note' : 'page')
+  const local = (await store.get(draftKey()))[draftKey()]
+  if (local && (local.expires < Date.now() || local.owner !== owner)) await store.remove(draftKey())
+  else if (local && !fresh && local.draft.url === url) {
+    setMode('note')
+    for (const key of ['title','cue','tags']) $(key).value = local.draft[key]
+    $('note').value = local.draft.content
+    $('include').checked = local.draft.includeSource
+    $('source').hidden = !$('include').checked || !url
+    $('keep').checked = true
+    $('discard').hidden = false
+    requestId = local.requestId
+    previous = local.previous
+    feedback('Local draft restored. Check it before saving.', true)
+  }
   lock(false)
   show('capture')
+  if (url && mode === 'page') {
+    api('/api/signals?limit=1&url=' + encodeURIComponent(url)).then(data => {
+      duplicate = !!data?.data?.length
+      $('duplicate').hidden = mode !== 'page' || !duplicate
+    }).catch(() => {})
+  }
   if (!url) feedback('This page can’t be clipped. You can still write a note.')
   const job = (await store.get(jobKey))[jobKey]
   if (job?.owner === owner && (job.state === 'pending' || (!fresh && Date.now() - job.at < 60000))) {
@@ -109,6 +156,7 @@ async function start() {
     for (const item of items) {
       if (item._id && item.name) $('collection').add(new Option(item.name, item._id))
     }
+    if ($('keep').checked && local?.draft.collection) $('collection').value = local.draft.collection
   } catch { $('collectionWarning').hidden = false }
 }
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -119,13 +167,20 @@ chrome.storage.onChanged.addListener((changes, area) => {
 $('capture').onsubmit = async e => {
   e.preventDefault()
   if (locked || !owner) return
-  const draft = {mode, url, title:$('title').value, content:$('note').value,
-    includeSource:$('include').checked, tags:$('tags').value, collection:$('collection').value}
+  if (mode === 'page' && duplicate && !$('anotherCopy').checked) {
+    feedback('This link is in your library. Check the box to save a separate copy.')
+    return
+  }
+  const draft = values()
+  const fingerprint = JSON.stringify(draft)
+  if (previous && previous !== fingerprint) requestId = crypto.randomUUID()
+  previous = fingerprint
   try { makeBody(draft) } catch (err) { feedback(err.message); return }
   lock(true)
   feedback('Saving… You can close this popup.', true)
   try {
-    const result = await chrome.runtime.sendMessage({type:'save', tabId, owner, draft})
+    await remember()
+    const result = await chrome.runtime.sendMessage({type:'save', tabId, owner, draft, requestId})
     if (locked) await renderJob({...result,owner})
   } catch {
     lock(false)

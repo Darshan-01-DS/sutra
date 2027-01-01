@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Signal, SignalType } from '@/types'
 import { TYPE_CONFIG } from '@/lib/utils'
+import { SourceTools } from './SourceTools'
 import { TagAutocomplete } from './TagAutocomplete'
 
 export function SignalDetailDrawer({
@@ -11,11 +12,13 @@ export function SignalDetailDrawer({
   signal,
   onClose,
   onAfterSave,
+  onOpen,
   onAfterDelete,
 }: {
   open: boolean
   signal: Signal | null
   onClose: () => void
+  onOpen: (id: string) => void
   onAfterSave: (updated: Signal) => void
   onAfterDelete: (deletedId: string) => void
 }) {
@@ -33,6 +36,11 @@ export function SignalDetailDrawer({
   const [selectedCol, setSelectedCol] = useState('')
   const [addingCol, setAddingCol] = useState(false)
   const [collectErr, setCollectErr] = useState('')
+
+  useEffect(() => {
+    if (!editingContent) setEditedContent(signal?.content || '')
+    if (!editingTitle) setEditedTitle(signal?.title || '')
+  }, [signal?.content, signal?.title, editingContent, editingTitle])
 
   useEffect(() => {
     setEditedTags(signal?.tags ?? [])
@@ -233,6 +241,7 @@ export function SignalDetailDrawer({
                 )}
               </div>
 
+              <SourceTools key={signal._id} item={signal} onOpen={onOpen} onChange={onAfterSave} />
               {/* File preview */}
               {(signal as any).fileUrl && (
                 <div className="drawer-section">

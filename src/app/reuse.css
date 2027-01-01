@@ -1,0 +1,82 @@
+/* Shared reading, review and brief controls */
+:root { --text2: #b5b3be; --text3: #96949f; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button:disabled { cursor: default; opacity: .55; }
+.study { width: min(100%, 680px); margin: clamp(12px, 5vh, 60px) auto; padding-bottom: 60px; }
+.study h1, .study h2 { font-family: var(--font-serif); font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
+.study h1 { font-size: clamp(32px,4vw,46px); margin: 9px 0 22px; }
+.study h2 { font-size: clamp(24px,3vw,33px); margin: 12px 0; }
+.study-label { color: var(--accent); font: 11px/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .09em; overflow-wrap: anywhere; }
+.study-paper, .brief { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r-lg); padding: clamp(16px, 3vw, 30px); margin: 12px 0 18px; }
+.study-paper { border-top: 2px solid var(--accent); }
+.study p, .brief p, .study-note { color: var(--text2); font-size: 14px; line-height: 1.65; margin: 10px 0 16px; }
+.study p[role=status] { color: var(--teal); }
+.study p[role=alert] { color: var(--coral); }
+.study blockquote, .brief blockquote { border-left: 2px solid var(--accent); padding: 2px 12px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.study-extract { margin: 10px 0 16px; background: var(--bg2); border-radius: 10px; padding: 15px; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 300px; overflow: auto; }
+.study-row, .study-intro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.study-row button, .study-paper button { min-height: 38px; }
+.study-intro { margin: 10px 22px 0; color: var(--text2); font: 13px/1.6 var(--font-body); justify-content: space-between; }
+.study-intro strong { color: var(--accent); }
+.study-link { display: block; background: transparent; font: 13px/1.5 var(--font-body); text-align: left; color: var(--accent); cursor: pointer; padding: 8px 0; border: none; overflow-wrap: anywhere; }
+.study-link:hover { text-decoration: underline; }
+.capture-zone .study-link { margin-left: 16px; }
+.study-cue, .brief textarea { display: block; width: 100%; background: var(--bg2); border-radius: 8px; border: 1px solid var(--border2); padding: 10px 12px; font: 14px/1.6 var(--font-body); color: var(--text); resize: vertical; }
+.capture-zone .study-cue { width: calc(100% - 28px); margin: 0 14px 10px; font-size: 13px; }
+.study-cue::placeholder { color: var(--text3); }
+.card-cue { color: var(--accent); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+.brief { padding: 14px 18px; background: var(--accent-bg); border-color: var(--accent-border); min-width: 0; }
+.brief summary { color: var(--accent); font-size: 14px; cursor: pointer; font-weight: 500; }
+.brief summary span { color: var(--text2); font: 11px var(--font-mono); margin-left: 10px; }
+.brief fieldset { border: 0; min-width: 0; }
+.brief-items { max-height: 184px; overflow-y: auto; margin: 10px 0; }
+.brief-items label { display: flex; align-items: center; gap: 10px; padding: 9px; cursor: pointer; border-bottom: 1px solid var(--border); font-size: 13px; overflow-wrap: anywhere; }
+.brief-items input { accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.brief blockquote { max-height: 120px; overflow: auto; color: var(--text2); font-size: 13px; margin-bottom: 8px; }
+.study-source { color: var(--text); min-width: 0; overflow-wrap: anywhere; line-height: 1.5; font-size: 13px; flex: 1; }
+.study-source small { display: block; color: var(--text2); font-size: 12px; margin-top: 4px; white-space: normal; }
+.ask-ai-source-item { align-items: flex-start; padding: 10px; }
+.compact-nav, .compact-shade { display: none; }
+.app { height: 100dvh; grid-template-columns: var(--sidebar-w) minmax(0,1fr) var(--rpanel-w); grid-template-rows: var(--topbar-h) minmax(0,1fr); }
+.main, .content-scroll, .search-wrap, .cv-signals-section { min-width: 0; }
+@media (max-width: 1050px) {
+  .app { grid-template-columns: minmax(0,1fr); grid-template-rows: var(--topbar-h) 46px minmax(0,1fr); }
+  .topbar { grid-row: 1; }
+  .compact-nav { display: flex; grid-row: 2; justify-content: space-around; border-bottom: 1px solid var(--border2); }
+  .compact-nav button { font: 13px var(--font-body); color: var(--text2); cursor: pointer; background: transparent; padding: 0 5px; border: none; }
+  .compact-nav button[aria-expanded=true], .compact-nav button:hover { color: var(--accent); }
+  .compact-shade { display: block; position: fixed; inset: calc(var(--topbar-h) + 46px) 0 0; background: #0009; z-index: 29; border: 0; }
+  .app .sidebar, .app .rpanel { display: none; position: fixed; top: calc(var(--topbar-h) + 46px); bottom: 0; z-index: 30; width: min(380px,94vw); }
+  .app .sidebar { left: 0; }
+  .app .rpanel { right: 0; }
+  .app[data-mobile=library] .sidebar, .app[data-mobile=tools] .rpanel { display: flex; }
+  .app .main { grid-row: 3; min-height: 0; }
+  .app .nav-item { min-height: 40px; }
+  .app .bulk-actions { flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .topbar { gap: 10px; padding: 0 12px; }
+  .topbar-actions { gap: 6px; }
+  .topbar .extension-label, .logo-tag, .search-kbd, .topbar-divider, .type-tabs { display: none; }
+  .topbar-actions .btn-ghost { padding: 0 9px; }
+  .search-input { padding-right: 6px; }
+  .app .main { overflow-y: auto; display: block; }
+  .main .content-scroll { overflow: visible; padding: 12px; }
+  .main-header { padding: 12px; }
+  .study-intro { margin: 10px 12px 0; }
+  .capture-zone { margin: 10px 12px 0; }
+  .capture-footer { gap: 5px; padding: 9px; }
+  .capture-footer button, .compact-nav button { min-height: 38px; }
+  .capture-textarea { font-size: 16px; }
+  .signals-grid { grid-template-columns: minmax(0,1fr); }
+  .cv-signals-header, .resurface, .study-intro { flex-wrap: wrap; }
+  .signal-drawer { max-width: 100vw; height: calc(100dvh - var(--topbar-h)); }
+  .search-overlay { padding-top: 16px; }
+  .search-modal { max-width: calc(100vw - 20px); }
+  .study { margin: 10px 0; }
+  .brief, .study-paper { padding: 14px; }
+  .study-cue, .brief textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

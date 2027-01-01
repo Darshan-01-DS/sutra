@@ -1,10 +1,10 @@
-Sutra Clipper 1.1.0
+Sutra Clipper 1.2.0
 ===================
 
 Install in Chrome 127 or later
 ------------------------------
 
-1. Extract SutraClipper.zip into a permanent folder. Keep the folder in place.
+1. Extract sutra-extension.zip into a permanent folder. Keep the folder in place.
 2. Open chrome://extensions and enable Developer mode.
 3. Select Load unpacked and choose the folder containing manifest.json.
 4. Pin Sutra Clipper from Chrome's Extensions menu. Disable any older Sutra
@@ -15,6 +15,8 @@ Install in Chrome 127 or later
 Save a signal
 -------------
 
+* Use the optional cue to remember why a source matters. Reopen a saved
+  item from the confirmation. Duplicate page notices allow a separate copy.
 * Open the toolbar popup or press Alt+Shift+S (Control+Shift+S on Mac).
 * Review the page, edit its title, choose a collection and enter optional
   comma-separated tags. Click Save page. Sutra generates the page preview.
@@ -35,7 +37,10 @@ Only sutra-three.vercel.app gets persistent host access. The extension uses
 activeTab for the invoked tab, contextMenus for user-initiated clipping and
 storage.session for temporary capture and save state. It has no persistent
 all-sites content script. It uses the browser's Sutra session and does not
-read passwords or copy cookies. Unsaved form edits are lost on popup close.
+read passwords or copy cookies. Note drafts are optional. When enabled, a draft stays in session memory
+for this tab. It is only restored for the same account and page within 30
+minutes. Expired drafts are discarded on reopen. Close the tab or discard
+to remove it. Nothing is submitted until you choose Save.
 After pressing Save, the background worker submits your capture to Sutra.
 
 Only save material you are comfortable sending to Sutra and its configured

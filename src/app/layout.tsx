@@ -2,6 +2,7 @@
 import type { Metadata } from 'next'
 import { Instrument_Serif, Cormorant_Garamond, DM_Mono } from 'next/font/google'
 import './globals.css'
+import './reuse.css'
 
 const instrumentSerif = Instrument_Serif({
   subsets: ['latin'],

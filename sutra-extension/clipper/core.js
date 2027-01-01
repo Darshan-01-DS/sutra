@@ -14,11 +14,12 @@ export function publicUrl(raw) {
   } catch { return '' }
 }
 
-export function makeBody({mode, url, title, content, includeSource, tags, collection}) {
+export function makeBody({mode, url, title, content, includeSource, tags, collection, cue}) {
   const link = publicUrl(url)
   const name = title.trim()
   const body = {
     tags: Array.from(new Set(tags.split(',').map(t => t.trim().replace(/^#+/, '').trim().toLowerCase()).filter(Boolean))),
+    ...(cue?.trim() ? {cue: cue.trim()} : {}),
     collectionIds: collection ? [collection] : []
   }
   if (mode === 'page') {
@@ -26,7 +27,7 @@ export function makeBody({mode, url, title, content, includeSource, tags, collec
     return { ...body, title: name || new URL(link).hostname, url: link }
   }
   if (mode !== 'note' || !content.trim()) throw new Error('Write a note or select some text first.')
-  // Sutra scrapes and replaces content when a URL is supplied as a separate field.
+  // Keep the source in the quote so it stays portable on export.
   const source = includeSource && link ? '\n\nSource: ' + link : ''
   return { ...body, type: 'note', title: name || content.trim().split('\n')[0].slice(0,80),
     content: content.trim() + source }
@@ -35,7 +36,7 @@ export function makeBody({mode, url, title, content, includeSource, tags, collec
 export async function api(path, body) {
   const response = await fetch(ORIGIN + path, {
     credentials: 'include', cache: 'no-store', redirect: 'error',
-    signal: AbortSignal.timeout(body ? 40000 : 10000),
+    signal: AbortSignal.timeout(body ? 20000 : 10000),
     ...(body ? {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)} : {})
   })
   if (response.status === 401 || response.status === 403) throw new Error('Sign in to Sutra and reopen the clipper.')

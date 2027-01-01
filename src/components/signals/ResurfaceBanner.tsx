@@ -6,9 +6,10 @@ import { ResurfaceItem } from '@/types'
 interface ResurfaceBannerProps {
   item: ResurfaceItem
   onDismiss: () => void
+  onReview: () => void
 }
 
-export function ResurfaceBanner({ item, onDismiss }: ResurfaceBannerProps) {
+export function ResurfaceBanner({ item, onDismiss, onReview }: ResurfaceBannerProps) {
   return (
     <div className="resurface">
       <div className="resurface-dot">✦</div>
@@ -20,7 +21,8 @@ export function ResurfaceBanner({ item, onDismiss }: ResurfaceBannerProps) {
           {' '}— {item.reason}
         </div>
       </div>
-      <button className="resurface-close" onClick={onDismiss}>×</button>
+      <button className="study-link" onClick={onReview}>Review</button>
+      <button aria-label="Dismiss reminder" className="resurface-close" onClick={onDismiss}>×</button>
     </div>
   )
 }

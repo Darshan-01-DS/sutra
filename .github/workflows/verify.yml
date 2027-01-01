@@ -19,6 +19,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --legacy-peer-deps --no-audit
+      - run: python tests/check-package.py
       - run: npm run type-check
       - run: node --experimental-strip-types tests/evidence.mjs
       - run: npm run build
@@ -31,3 +32,12 @@ jobs:
           npm start -- --hostname 127.0.0.1 --port 3100 &
           curl --retry 10 --retry-delay 2 --retry-connrefused --fail http://127.0.0.1:3100/api/health
           node tests/library.mjs
+          mkdir -p "$RUNNER_TEMP/sutra-test"
+          cp tests/browser.mjs "$RUNNER_TEMP/sutra-test/"
+          unzip -q public/sutra-extension.zip -d "$RUNNER_TEMP/sutra-test/clipper"
+          cd "$RUNNER_TEMP/sutra-test"
+          # Only the disposable unpacked copy points at CI's isolated origin.
+          sed -i 's|https://sutra-three.vercel.app|http://127.0.0.1:3100|g' clipper/core.js clipper/manifest.json
+          npm install --ignore-scripts --no-audit playwright@1.58.2
+          ./node_modules/.bin/playwright install chromium
+          node browser.mjs

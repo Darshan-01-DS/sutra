@@ -58,7 +58,7 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
               </svg>
             </div>
             <div>
-              <div style={{ fontSize: 17, fontWeight: 500 }}>Sutra Clipper 1.1.0</div>
+              <div style={{ fontSize: 17, fontWeight: 500 }}>Sutra Clipper 1.2.0</div>
               <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Save pages, selected text and notes</div>
             </div>
           </div>
@@ -102,7 +102,7 @@ export function ExtensionModal({ open, onClose }: ExtensionModalProps) {
         {/* CTA */}
         <div style={{ display: 'flex', gap: 10 }}>
           <a
-            href="/sutra-extension.zip?v=1.1.0"
+            href="/sutra-extension.zip?v=1.2.0"
             download="sutra-extension.zip"
             style={{
               flex: 1, height: 42, background: 'var(--accent)', color: '#0A0A0C',

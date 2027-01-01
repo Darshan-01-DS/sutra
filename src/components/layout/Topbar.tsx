@@ -1,6 +1,7 @@
 'use client'
 // src/components/layout/Topbar.tsx — UPDATED with ExtensionModal
 
+import { useSession } from 'next-auth/react'
 import { useState } from 'react'
 import { SignalType } from '@/types'
 import { ExtensionModal } from '@/components/ui/ExtensionModal'
@@ -15,6 +16,8 @@ interface TopbarProps {
 }
 
 export function Topbar({ onSearchOpen, saving, onOpenSettings, onOpenExtension, onCapture }: TopbarProps) {
+  const { data } = useSession()
+  const initials = (data?.user?.name || data?.user?.email || 'S').trim().split(/\s+/).slice(0,2).map(v => v[0]).join('').toUpperCase()
   const [extensionModalOpen, setExtensionModalOpen] = useState(false)
 
   return (
@@ -54,7 +57,7 @@ export function Topbar({ onSearchOpen, saving, onOpenSettings, onOpenExtension, 
               <path d="M8 2C4.69 2 2 4.69 2 8s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6z" stroke="currentColor" strokeWidth="1.4"/>
               <path d="M8 5v5M5.5 7.5L8 10l2.5-2.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
-            Extension
+            <span className="extension-label">Extension</span>
           </button>
           <button
             type="button"
@@ -62,7 +65,7 @@ export function Topbar({ onSearchOpen, saving, onOpenSettings, onOpenExtension, 
             onClick={onOpenSettings}
             title="Account Settings"
           >
-            AK
+            {initials}
           </button>
         </div>
       </header>

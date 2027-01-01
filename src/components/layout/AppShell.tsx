@@ -16,10 +16,18 @@ import { useHotkeys } from 'react-hotkeys-hook'
 import type { Collection, Signal, SignalType } from '@/types'
 import { SignalDetailDrawer } from '@/components/signals/SignalDetailDrawer'
 import { FullScreenGraph } from '@/components/panels/FullScreenGraph'
-import { OnboardingModal } from '@/components/OnboardingModal'
+
 
 export function AppShell() {
   const router = useRouter()
+  const [mobile, setMobile] = useState<'library' | 'tools' | ''>('')
+  const requested = useRef('')
+  const introClosed = useRef(false)
+  const dismissIntro = () => {
+    introClosed.current = true
+    setShowOnboarding(false)
+    fetch('/api/user/onboarding', { method: 'PATCH' }).catch(() => {})
+  }
   const [activeType, setActiveType]       = useState<SignalType | 'all'>('all')
   const [activeTag, setActiveTag]         = useState<string | null>(null)
   const [activeTopic, setActiveTopic]     = useState<string | null>(null)
@@ -86,7 +94,7 @@ export function AppShell() {
   // Check onboarding on mount
   useEffect(() => {
     fetch('/api/user/profile').then(r => r.json()).then((u: any) => {
-      if (u && u.hasSeenOnboarding === false) setShowOnboarding(true)
+      if (!introClosed.current && u && u.hasSeenOnboarding === false) setShowOnboarding(true)
     }).catch(() => {})
   }, [])
 
@@ -206,6 +214,7 @@ export function AppShell() {
   }) => {
     const result = await saveSignal(data)
     if (result.signal) {
+      if (showOnboarding) dismissIntro()
       addToast('Saved to your library', 'success')
       refreshStats()
       if (data.collectionIds?.length) refreshCollections()
@@ -214,7 +223,7 @@ export function AppShell() {
       addToast(result.error ?? 'Failed to save signal', 'error')
       return null
     }
-  }, [saveSignal, addToast, refreshStats, refreshCollections])
+  }, [saveSignal, addToast, refreshStats, refreshCollections, showOnboarding])
 
   const handleUploadFile = useCallback(async (file: File, notes?: string, tags?: string[], collectionIds?: string[]) => {
     const result = await uploadFile(file, notes, tags, collectionIds)
@@ -229,6 +238,7 @@ export function AppShell() {
   }, [uploadFile, addToast, refreshStats, refreshCollections])
 
   const openDrawer = useCallback(async (id: string) => {
+    requested.current = id
     setActiveCardId(id)
     setDrawerOpen(true)
     const existing = signals.find(s => s._id === id)
@@ -236,13 +246,25 @@ export function AppShell() {
     else setDrawerSignal(null)
     try {
       const r = await fetch(`/api/signals/${id}`)
-      if (!r.ok) return
+      if (requested.current !== id) return
+      if (!r.ok) { setDrawerOpen(false); addToast('Source unavailable', 'error'); return }
       const data = await r.json()
-      setDrawerSignal(data as Signal)
+      if (requested.current === id) setDrawerSignal(data as Signal)
     } catch {
-      // Keep existing if available
+      if (requested.current === id && !existing) { setDrawerOpen(false); addToast('Please reconnect and try again.', 'error') }
     }
   }, [signals])
+
+  const opened = useRef(false)
+  useEffect(() => {
+    const query = new URLSearchParams(location.search)
+    const id = query.get('open')
+    if (id && /^[a-f\d]{24}$/i.test(id) && !opened.current) {
+      opened.current = true
+      void openDrawer(id)
+      history.replaceState(history.state, '', '/dashboard')
+    }
+  }, [openDrawer])
 
   const toggleSelected = useCallback((id: string) => {
     setSelectedIds(prev => {
@@ -372,7 +394,15 @@ export function AppShell() {
 
   return (
     <>
-      <div className="app">
+      <div className="app" data-mobile={mobile} onKeyDown={e => { if (e.key === 'Escape') setMobile('') }}>
+        <div className="compact-nav">
+          <button aria-expanded={mobile === 'library'} onClick={() => setMobile(mobile === 'library' ? '' : 'library')}>Library</button>
+          <button onClick={() => { setMobile(''); handleNavType('all') }}>All</button>
+          <button onClick={() => { setMobile(''); handleNavView('resurface') }}>Review</button>
+          <button onClick={() => { setMobile(''); handleNavView('collections') }}>Collections</button>
+          <button aria-expanded={mobile === 'tools'} onClick={() => { setRpTab('ask'); setMobile(mobile === 'tools' ? '' : 'tools') }}>Ask AI</button>
+        </div>
+        {mobile && <button aria-label="Close panel" className="compact-shade" onClick={() => setMobile('')} />}
         <Topbar
           onSearchOpen={() => setSearchOpen(true)}
           onSave={handleSave}
@@ -386,18 +416,22 @@ export function AppShell() {
           activeTag={activeTag}
           activeView={activeView}
           stats={stats}
-          onNavType={handleNavType}
-          onNavView={handleNavView}
-          onNavTag={handleNavTag}
+          onNavType={t => { setMobile(''); handleNavType(t) }}
+          onNavView={v => { setMobile(''); handleNavView(v) }}
+          onNavTag={t => { setMobile(''); handleNavTag(t) }}
           collections={collections}
           activeCollectionId={activeCollectionId}
           onSelectCollection={(id) => {
+            setMobile('')
             setActiveView('collections')
             setActiveCollectionId(id)
           }}
           onRefreshCollections={refreshCollections}
         />
         <MainPanel
+          onReview={() => handleNavView('resurface')}
+          intro={showOnboarding}
+          onDismissIntro={dismissIntro}
           signals={signals}
           loading={loading}
           hasMore={hasMore}
@@ -478,6 +512,7 @@ export function AppShell() {
 
       <SignalDetailDrawer
         open={drawerOpen}
+        onOpen={openDrawer}
         signal={drawerSignal}
         onClose={() => setDrawerOpen(false)}
         onAfterSave={(updated) => {
@@ -507,9 +542,6 @@ export function AppShell() {
         }}
       />
 
-      {showOnboarding && (
-        <OnboardingModal onDone={() => setShowOnboarding(false)} />
-      )}
 
       <ToastContainer toasts={toasts} onRemove={removeToast} />
     </>
