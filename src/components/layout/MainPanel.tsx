@@ -41,7 +41,7 @@ interface MainPanelProps {
   activeCollectionId: string | null
   onSelectCollection: (id: string) => void
   onRefreshCollections: () => void
-  captureRef?: React.RefObject<HTMLTextAreaElement>
+  captureRef?: React.RefObject<HTMLTextAreaElement | null>
   activeType?: SignalType | 'all'
   activeTag?: string | null
   activeTopic?: string | null

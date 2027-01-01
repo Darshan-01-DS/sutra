@@ -4,6 +4,10 @@ export type SignalType = 'article' | 'tweet' | 'video' | 'pdf' | 'image' | 'note
 
 export interface Signal {
   _id: string
+  cue?: string
+  processing?: 'pending' | 'working' | 'ready' | 'retry'
+  reviewHidden?: boolean
+  originIds?: string[]
   type: SignalType
   title: string
   url?: string

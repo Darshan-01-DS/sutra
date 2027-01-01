@@ -21,7 +21,7 @@ interface CaptureZoneProps {
   }) => void
   onUploadFile?: (file: File, notes?: string, tags?: string[], collectionIds?: string[]) => Promise<void>
   saving: boolean
-  captureRef?: React.RefObject<HTMLTextAreaElement>
+  captureRef?: React.RefObject<HTMLTextAreaElement | null>
   collections?: Collection[]
   onCreateCollection?: (name: string, emoji: string) => Promise<Collection>
 }

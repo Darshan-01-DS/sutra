@@ -1,3 +1,4 @@
+import { publicResource } from '@/lib/publicResource'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { connectDB } from '@/lib/mongodb'
@@ -26,11 +27,11 @@ function chunkText(text: string, chunkSize = 800, overlap = 150): string[] {
 async function embedText(text: string, apiKey: string, provider: string, baseUrl?: string): Promise<number[]> {
   try {
     if (provider === 'gemini') {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: 'models/text-embedding-004',
+          model: 'models/gemini-embedding-001',
           content: { parts: [{ text }] },
         }),
       })
@@ -89,14 +90,14 @@ export async function POST(req: NextRequest) {
 
     const { signalId, apiKey, provider } = body
 
-    if (!signalId) {
+    if (typeof signalId !== 'string' || !/^[a-f\d]{24}$/i.test(signalId)) {
       return NextResponse.json({ error: 'signalId is required' }, { status: 400 })
     }
 
     // Determine API key and provider
     const targetApiKey = apiKey || process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY
     const targetProvider = apiKey ? (provider || 'openai') : (process.env.OPENROUTER_API_KEY ? 'openrouter' : 'openai')
-    const targetBaseUrl = body.baseUrl || undefined
+    const targetBaseUrl = undefined
 
     if (!targetApiKey) {
       return NextResponse.json({
@@ -129,14 +130,13 @@ export async function POST(req: NextRequest) {
 
     let pdfBuffer: Buffer
     try {
-      const pdfRes = await fetch(pdfUrl, {
-        headers: { 'User-Agent': 'SutraBot/1.0' },
-        signal: AbortSignal.timeout(30000),
-      })
+      const pdfRes = /^data:application\/pdf;base64,/i.test(pdfUrl)
+        ? await fetch(pdfUrl)
+        : await publicResource(pdfUrl, 20 * 1024 * 1024)
       if (!pdfRes.ok) throw new Error(`HTTP ${pdfRes.status}: ${pdfRes.statusText}`)
       pdfBuffer = Buffer.from(await pdfRes.arrayBuffer())
     } catch (e: any) {
-      return NextResponse.json({ error: `Could not fetch the PDF file: ${e.message}` }, { status: 502 })
+      return NextResponse.json({ error: 'Could not retrieve this PDF.' }, { status: 502 })
     }
 
     // Extract text
@@ -197,7 +197,7 @@ export async function POST(req: NextRequest) {
     }
 
     await DocumentChunkModel.insertMany(docs)
-    await SignalModel.updateOne({ _id: signalId }, { $set: { embeddingStatus: 'done' } })
+    await SignalModel.updateOne({ _id: signalId, userId }, { $set: { embeddingStatus: 'done' } })
 
     return NextResponse.json({
       success: true,
@@ -208,7 +208,7 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     console.error('[/api/documents/process]', e)
     return NextResponse.json({
-      error: e.message ?? 'Processing failed unexpectedly. Please try again.',
+      error: 'Processing failed unexpectedly. Please try again.',
     }, { status: 500 })
   }
 }

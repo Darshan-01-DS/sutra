@@ -1,3 +1,4 @@
+import { publicResource } from './publicResource'
 import * as cheerio from 'cheerio'
 import { SignalType } from '@/types'
 
@@ -106,24 +107,14 @@ function isBinaryLikeContentType(contentType: string): boolean {
 }
 
 /** Resolve the best API key and endpoint for OpenRouter/OpenAI calls */
-function resolveOpenRouterConfig(ai?: AIConfig): { key: string | undefined; baseUrl: string; model: string } {
-  const isSystemFallback = !ai?.key
-  const key = ai?.key ?? process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY
-
-  // If the user's provider is Gemini we can't use Gemini for chat — route through OpenRouter
-  if (ai?.provider === 'gemini') {
-    return {
-      key: process.env.OPENROUTER_API_KEY ?? process.env.OPENAI_API_KEY ?? key,
-      baseUrl: 'https://openrouter.ai/api/v1',
-      model: 'openai/gpt-4o-mini',
-    }
-  }
-
-  return {
-    key,
-    baseUrl: isSystemFallback ? 'https://openrouter.ai/api/v1' : (ai?.baseUrl || 'https://openrouter.ai/api/v1'),
-    model: isSystemFallback ? 'openai/gpt-4o-mini' : (ai?.model || 'gpt-4o-mini'),
-  }
+export function resolveOpenRouterConfig(ai?: AIConfig) {
+  const provider = ai?.key ? ai.provider : process.env.OPENROUTER_API_KEY ? 'openrouter' : process.env.OPENAI_API_KEY ? 'openai' : 'gemini'
+  const router = provider === 'openrouter'
+  const gemini = provider === 'gemini'
+  const key = ai?.key || (router ? process.env.OPENROUTER_API_KEY : gemini ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY)
+  const baseUrl = router ? 'https://openrouter.ai/api/v1' : gemini ? 'https://generativelanguage.googleapis.com/v1beta/openai/' : 'https://api.openai.com/v1'
+  const model = (ai?.key && ai.model) || (router ? 'openai/gpt-4o-mini' : gemini ? 'gemini-2.5-flash' : 'gpt-4o-mini')
+  return { key, baseUrl, model }
 }
 
 export async function generateSummary(title: string, content?: string, ai?: AIConfig): Promise<string | undefined> {
@@ -134,7 +125,7 @@ export async function generateSummary(title: string, content?: string, ai?: AICo
 
   try {
     const { default: OpenAI } = await import('openai')
-    const openai = new OpenAI({ apiKey: key, baseURL: baseUrl })
+    const openai = new OpenAI({ apiKey: key, timeout: 9000, maxRetries: 0, baseURL: baseUrl })
     const response = await openai.chat.completions.create({
       model,
       messages: [
@@ -166,7 +157,7 @@ export async function generateFullContentNote(title: string, content?: string, a
 
   try {
     const { default: OpenAI } = await import('openai')
-    const openai = new OpenAI({ apiKey: key, baseURL: baseUrl })
+    const openai = new OpenAI({ apiKey: key, timeout: 9000, maxRetries: 0, baseURL: baseUrl })
     const response = await openai.chat.completions.create({
       model,
       messages: [
@@ -204,10 +195,7 @@ export async function scrapeUrl(url: string): Promise<ScrapedMeta> {
   const isYouTube = url.includes('youtube.com') || url.includes('youtu.be')
 
   try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Sutrabot/1.0; +https://sutra.app)' },
-      signal: AbortSignal.timeout(8000),
-    })
+    const res = await publicResource(url)
 
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
 
@@ -314,7 +302,7 @@ export async function autoTag(title: string, content?: string, ai?: AIConfig): P
 
   try {
     const { default: OpenAI } = await import('openai')
-    const openai = new OpenAI({ apiKey: key, baseURL: baseUrl })
+    const openai = new OpenAI({ apiKey: key, timeout: 9000, maxRetries: 0, baseURL: baseUrl })
 
     const prompt = `You are an expert personal knowledge management system. Analyze this saved content and generate precise tags and topics.
 
@@ -373,16 +361,16 @@ export async function getEmbeddingWithKey(text: string, ai?: AIConfig): Promise<
   const safeText = sanitizeExtractedText(text, 8000)
   const isSystemFallback = !ai?.key
   const key = ai?.key ?? process.env.GEMINI_API_KEY ?? process.env.OPENAI_API_KEY
-  const provider = isSystemFallback ? 'gemini' : (ai?.provider ?? 'openai')
+  const provider = isSystemFallback ? (process.env.GEMINI_API_KEY ? 'gemini' : 'openai') : (ai?.provider ?? 'openai')
 
   if (!key || !safeText) return []
 
   try {
     if (provider === 'gemini') {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${key}`, {
-        method: 'POST',
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${key}`, {
+        method: 'POST', signal: AbortSignal.timeout(7000),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'models/text-embedding-004', content: { parts: [{ text: safeText }] } }),
+        body: JSON.stringify({ model: 'models/gemini-embedding-001', content: { parts: [{ text: safeText }] } }),
       })
       if (!res.ok) throw new Error(`Gemini Embedding error: ${res.statusText}`)
       const data = await res.json()
@@ -391,7 +379,7 @@ export async function getEmbeddingWithKey(text: string, ai?: AIConfig): Promise<
 
     if (provider === 'openrouter') {
       const res = await fetch('https://openrouter.ai/api/v1/embeddings', {
-        method: 'POST',
+        method: 'POST', signal: AbortSignal.timeout(7000),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({ input: safeText, model: 'openai/text-embedding-3-small' }),
       })
@@ -401,7 +389,7 @@ export async function getEmbeddingWithKey(text: string, ai?: AIConfig): Promise<
     }
 
     const { default: OpenAI } = await import('openai')
-    const openai = new OpenAI({ apiKey: key, baseURL: ai?.baseUrl || undefined })
+    const openai = new OpenAI({ apiKey: key, timeout: 9000, maxRetries: 0, baseURL: 'https://api.openai.com/v1' })
     const res = await openai.embeddings.create({ model: 'text-embedding-3-small', input: safeText })
     return res.data[0].embedding
   } catch (e: any) {

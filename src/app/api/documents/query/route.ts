@@ -13,10 +13,10 @@ export const maxDuration = 60
 async function embedQuery(text: string, apiKey: string, provider?: string, baseUrl?: string): Promise<number[]> {
   try {
     if (provider === 'gemini') {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'models/text-embedding-004', content: { parts: [{ text }] } }),
+        body: JSON.stringify({ model: 'models/gemini-embedding-001', content: { parts: [{ text }] } }),
       })
       if (!res.ok) throw new Error(`Gemini Embedding error: ${res.statusText}`)
       const data = await res.json()
@@ -80,7 +80,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
 
-    const { question, signalIds, apiKey, baseUrl, modelName, provider } = body
+    const { question, signalIds, apiKey, modelName, provider } = body
+    const baseUrl = provider === 'openrouter' && apiKey ? 'https://openrouter.ai/api/v1' : undefined
 
     if (!question?.trim()) {
       return NextResponse.json({ error: 'Question is required' }, { status: 400 })
@@ -247,7 +248,7 @@ ${context}`
   } catch (e: any) {
     console.error('[/api/documents/query]', e)
     return NextResponse.json({
-      error: e.message ?? 'Query failed unexpectedly. Please try again.',
+      error: 'Query failed unexpectedly. Please try again.',
     }, { status: 500 })
   }
 }
@@ -269,6 +270,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(docs.map(d => ({ signalId: d._id, documentName: d.documentName, chunks: d.chunks })))
   } catch (e: any) {
     console.error('[GET /api/documents/query]', e)
-    return NextResponse.json({ error: e.message }, { status: 500 })
+    return NextResponse.json({ error: "Could not load documents" }, { status: 500 })
   }
 }

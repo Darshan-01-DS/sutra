@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import SignalModel from '@/lib/models/Signal'
 import { ActivityModel } from '@/lib/models/Collection'
-import { isDueForReview, sm2Review, estimateQuality } from '@/lib/sm2'
 import { auth } from '@/auth'
 
 export const dynamic = 'force-dynamic'
@@ -65,15 +64,12 @@ export async function GET(req: NextRequest) {
         { $limit: 30 },
       ]),
       ActivityModel.find({ userId }).sort({ createdAt: -1 }).limit(20).lean(),
-      SignalModel.find(
-        userFilter,
-        {
-          _id: 1, title: 1, type: 1, tags: 1,
-          createdAt: 1, lastViewedAt: 1, source: 1,
-          viewCount: 1, sm2NextReviewAt: 1,
-          sm2EaseFactor: 1, sm2Interval: 1, sm2Repetitions: 1,
-        }
-      ).lean(),
+      SignalModel.find({
+        userId, reviewHidden: { $ne: true }, $or: [
+          { addedToResurface: true }, { sm2NextReviewAt: { $lte: now } },
+          { sm2NextReviewAt: null, createdAt: { $lt: new Date(Date.now() - 14 * 86400000) } },
+        ],
+      }).select('title type createdAt cue resurfaceNote addedToResurface').sort({ addedToResurface: -1, sm2NextReviewAt: 1 }).limit(3).lean(),
     ])
 
   const byType: Record<string, number> = {}
@@ -103,38 +99,10 @@ export async function GET(req: NextRequest) {
       trend: t.count > 20 ? 'growing' : t.count > 5 ? 'stable' : 'shrinking',
     }))
 
-  // SM-2 based resurfacing: find signals due for review
-  const resurfaceCandidates = candidatesForResuface
-    .filter(s => {
-      const sm2State = s.sm2NextReviewAt
-        ? {
-            easeFactor: (s as any).sm2EaseFactor ?? 2.5,
-            interval: (s as any).sm2Interval ?? 1,
-            repetitions: (s as any).sm2Repetitions ?? 0,
-            nextReviewAt: new Date(s.sm2NextReviewAt),
-          }
-        : null
-      return isDueForReview(sm2State as any)
-    })
-    .slice(0, 5)
-    .map(s => {
-      const daysAgo = Math.floor(
-        (now.getTime() - new Date(s.createdAt).getTime()) / (1000 * 60 * 60 * 24)
-      )
-      const daysSinceView = s.lastViewedAt
-        ? Math.floor((now.getTime() - new Date(s.lastViewedAt).getTime()) / (1000 * 60 * 60 * 24))
-        : undefined
-      const quality = estimateQuality((s as any).viewCount ?? 0, daysAgo, daysSinceView)
-
-      return {
-        signal: { ...s, _id: String(s._id) },
-        reason: daysAgo < 30
-          ? `Ready for review — ${(s as any).sm2Repetitions ?? 0} reviews so far`
-          : `${daysAgo} days ago you saved this — time to revisit`,
-        daysAgo,
-        quality,
-      }
-    })
+  const resurfaceCandidates = candidatesForResuface.map(s => ({
+    signal: s, reason: s.addedToResurface ? 'You chose to revisit this' : 'Ready for recall',
+    daysAgo: Math.floor((now.getTime() - new Date(s.createdAt).getTime()) / 86400000),
+  }))
 
   return NextResponse.json({
     total,

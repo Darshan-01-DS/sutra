@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(withCounts)
   } catch (e: any) {
     console.error('[GET /api/collections]', e)
-    return NextResponse.json({ error: e?.message || 'Failed to fetch collections' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch collections' }, { status: 500 })
   }
 }
 
@@ -75,6 +75,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(result, { status: 201 })
   } catch (e: any) {
     console.error('[POST /api/collections]', e)
-    return NextResponse.json({ error: e?.message || 'Failed to create collection' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to create collection' }, { status: 500 })
   }
 }

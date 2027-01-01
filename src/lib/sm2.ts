@@ -30,7 +30,7 @@ export function sm2Review(state: SM2State, quality: 0 | 1 | 2 | 3 | 4 | 5): SM2S
     } else if (repetitions === 1) {
       interval = 6
     } else {
-      interval = Math.round(interval * easeFactor)
+      interval = Math.min(365, Math.round(interval * easeFactor))
     }
     repetitions += 1
   } else {

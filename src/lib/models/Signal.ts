@@ -4,6 +4,15 @@ import { SignalType } from '@/types'
 
 export interface ISignal extends Document {
   userId: string
+  cue?: string
+  processing?: 'pending' | 'working' | 'ready' | 'retry'
+  reviewHidden?: boolean
+  originIds?: string[]
+  originalTitle?: string
+  captureKey?: string
+  captureHash?: string
+  processingSince?: Date
+  processingAttempts?: number
   type: SignalType
   title: string
   url?: string
@@ -56,7 +65,16 @@ const HighlightSchema = new Schema({
 
 const SignalSchema = new Schema<ISignal>(
   {
-    userId:        { type: String, index: true },
+    userId:        { type: String, index: true, required: true },
+    cue:           { type: String, maxlength: 300 },
+    originalTitle: { type: String },
+    captureKey:    { type: String, select: false },
+    captureHash:   { type: String, select: false },
+    processing:    { type: String, enum: ['pending', 'working', 'ready', 'retry'] },
+    processingSince: Date,
+    processingAttempts: { type: Number, default: 0 },
+    reviewHidden: Boolean,
+    originIds: [String],
     type:          { type: String, enum: ['article','tweet','video','pdf','image','note','link'], required: true },
     title:         { type: String, required: true, maxlength: 500 },
     url:           { type: String, index: true },
@@ -96,6 +114,9 @@ const SignalSchema = new Schema<ISignal>(
   }
 )
 
+SignalSchema.index({ userId: 1, captureKey: 1 }, { unique: true, partialFilterExpression: { captureKey: { $type: 'string' } } })
+SignalSchema.index({ userId: 1, createdAt: -1 })
+SignalSchema.index({ userId: 1, sm2NextReviewAt: 1 })
 SignalSchema.index({ topics: 1 })
 SignalSchema.index({ type: 1 })
 SignalSchema.index({ createdAt: -1 })

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import SignalModel from '@/lib/models/Signal'
-import { ActivityModel } from '@/lib/models/Collection'
+import { ActivityModel, CollectionModel } from '@/lib/models/Collection'
 import { uploadToImageKit } from '@/lib/imagekit'
-import { autoTag, generateSummary, getEmbeddingWithKey, cosineSimilarity, sanitizeExtractedText, generateFullContentNote } from '@/lib/scraper'
+import { sanitizeExtractedText } from '@/lib/scraper'
+import { options, schedule } from '@/lib/enrich'
 import { SignalType } from '@/types'
 import { initialSM2State } from '@/lib/sm2'
 import { auth } from '@/auth'
@@ -53,14 +54,13 @@ async function extractFileContent(file: File, buffer: Buffer, notes?: string | n
 
 export async function POST(req: NextRequest) {
   try {
-    await connectDB()
-
     const session = await auth()
     const userId = session?.user?.id
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    await connectDB()
     const formData = await req.formData()
     const file = formData.get('file') as File | null
     if (!file) return NextResponse.json({ error: 'No file provided' }, { status: 400 })
@@ -90,11 +90,11 @@ export async function POST(req: NextRequest) {
 
     const signalType = detectSignalType(file.type, file.name)
     const notes = formData.get('notes') as string | null
-    const aiConfig = {
-      key: req.headers.get('x-openai-api-key') || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || undefined,
-      provider: req.headers.get('x-openai-api-key') ? (req.headers.get('x-ai-provider') || undefined) : (process.env.GEMINI_API_KEY ? 'gemini' : undefined),
-      baseUrl: req.headers.get('x-ai-base-url') || undefined,
-      model: req.headers.get('x-ai-model') || undefined,
+    const collectionIds = formData.getAll('collectionIds').map(String)
+    const tags = formData.getAll('tags').map(String).slice(0,60)
+    if (collectionIds.length && (!collectionIds.every(id => /^[a-f\d]{24}$/i.test(id)) ||
+        await CollectionModel.countDocuments({ userId, _id: { $in: collectionIds } }) !== collectionIds.length)) {
+      return NextResponse.json({ error: 'Collection unavailable' }, { status: 404 })
     }
 
     const extractedContent = await extractFileContent(file, buffer, notes)
@@ -103,110 +103,24 @@ export async function POST(req: NextRequest) {
       notes?.trim() && extractedContent?.trim() !== notes.trim() ? `User notes: ${notes.trim()}` : undefined,
     ].filter(Boolean).join('\n\n'), 12000) ?? `Uploaded ${file.name}`
 
-    // Enhance content with AI
-    const content = await generateFullContentNote(file.name, rawContent, aiConfig) || rawContent
-
-    const summary = await generateSummary(file.name, content, aiConfig)
-    const textForAI = sanitizeExtractedText(`${file.name}\n${summary ?? ''}\n${content}`.trim(), 12000) ?? `${file.name}\n${content}`
-
-    let tags: string[] = []
-    let topics: string[] = []
-    let embedding: number[] = []
-
-    try {
-      const tagResult = await autoTag(file.name, content || summary, aiConfig)
-      tags = tagResult.tags
-      topics = tagResult.topics
-    } catch (e: any) {
-      console.warn('AutoTag upload failed:', e.message)
-    }
-
-    try {
-      embedding = await getEmbeddingWithKey(textForAI, aiConfig)
-    } catch (e: any) {
-      console.warn('Embedding upload failed:', e.message)
-    }
-
-    const signalData: any = {
-      userId,
-      type: signalType,
-      title: file.name,
-      content,
-      summary,
-      source: 'upload',
-      thumbnail: signalType === 'image' ? thumbnailUrl : undefined,
-      fileUrl,
-      fileId,
-      fileSize: file.size,
-      tags,
-      topics,
-      embedding,
-    }
-
-    if (embedding.length) {
-      try {
-        const allSignals = await SignalModel.find(
-          { userId, embedding: { $exists: true, $not: { $size: 0 } } },
-          { _id: 1, embedding: 1 }
-        ).lean()
-
-        const scored = allSignals
-          .map(s => ({ id: s._id, score: cosineSimilarity(embedding, s.embedding ?? []) }))
-          .filter(s => s.score > 0.75)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 5)
-
-        signalData.relatedIds = scored.map(s => s.id)
-      } catch {}
-    }
-
-    const sm2 = initialSM2State()
-    signalData.sm2EaseFactor = sm2.easeFactor
-    signalData.sm2Interval = sm2.interval
-    signalData.sm2Repetitions = sm2.repetitions
-    signalData.sm2NextReviewAt = sm2.nextReviewAt
-
-    const signal = await SignalModel.create(signalData)
-
-    if (signalData.embedding?.length && textForAI) {
-      const { DocumentChunkModel } = await import('@/lib/models/DocumentChunk')
-      await DocumentChunkModel.create({
-        userId: signal.userId,
-        signalId: String(signal._id),
-        documentName: signal.title ?? 'Uploaded File',
-        chunkIndex: 0,
-        text: textForAI,
-        embedding: signalData.embedding,
-        metadata: {
-          fileName: file.name,
-          uploadDate: new Date(),
-        }
-      }).catch(err => console.warn('Global RAG index failed:', err.message))
-    }
-
-    await ActivityModel.create({
-      type: 'saved',
-      message: `Uploaded "${file.name.slice(0, 50)}"`,
-      signalId: signal._id,
-      signalTitle: signal.title,
-      color: '#6BCB77',
+    const signal = await SignalModel.create({
+      userId, type: signalType, title: file.name, content: rawContent, source: 'upload',
+      thumbnail: signalType === 'image' ? thumbnailUrl : undefined, fileUrl, fileId, fileSize: file.size,
+      tags, collectionIds, processing: 'pending', sm2NextReviewAt: initialSM2State().nextReviewAt,
     })
-
-    if (tags.length) {
-      await ActivityModel.create({
-        type: 'tagged',
-        message: `AI tagged "${file.name.slice(0, 40)}" -> ${tags.slice(0, 3).join(', ')}`,
-        signalId: signal._id,
-        signalTitle: signal.title,
-        color: '#9B8FF5',
-      })
-    }
-
+    if (collectionIds.length) await CollectionModel.updateMany(
+      { _id: { $in: collectionIds }, userId }, { $addToSet: { signalIds: signal._id } }
+    )
+    await ActivityModel.create({
+      userId, type: 'saved', message: 'Uploaded ' + file.name.slice(0,50),
+      signalId: signal._id, signalTitle: signal.title, color: '#6BCB77',
+    }).catch(() => undefined)
+    schedule(userId, String(signal._id), options(req))
     return NextResponse.json({ ...signal.toJSON(), _id: String(signal._id) }, { status: 201 })
   } catch (e: any) {
     console.error('Upload error:', e)
     return NextResponse.json(
-      { error: 'Failed to upload file', details: e?.message ? String(e.message) : 'Unknown error' },
+      { error: 'Failed to upload file' },
       { status: 500 }
     )
   }
