@@ -33,7 +33,7 @@ const UserSchema = new Schema<IUser>(
     emailVerified:   { type: Date },
 
     // AI settings
-    openaiApiKey:    { type: String },
+    openaiApiKey:    { type: String, select: false },
     aiEnabled:       { type: Boolean, default: false },
 
     // Preferences (persisted)

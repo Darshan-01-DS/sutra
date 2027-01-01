@@ -83,13 +83,19 @@ export async function POST(req: NextRequest) {
     const { question, signalIds, apiKey, modelName, provider } = body
     const baseUrl = provider === 'openrouter' && apiKey ? 'https://openrouter.ai/api/v1' : undefined
 
-    if (!question?.trim()) {
+    if (signalIds && (!Array.isArray(signalIds) || !signalIds.every(id => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id)))) {
+      return NextResponse.json({ error: 'Invalid document selection' }, { status: 400 })
+    }
+    if (typeof question !== 'string' || !question.trim()) {
       return NextResponse.json({ error: 'Question is required' }, { status: 400 })
     }
 
     // Determine API credentials
-    const targetApiKey = apiKey || process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY
-    const targetProvider = apiKey ? (provider || 'openai') : (process.env.OPENROUTER_API_KEY ? 'openrouter' : 'openai')
+    const targetApiKey = apiKey || process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY
+    const targetProvider = apiKey ? (provider || 'openai') : (process.env.OPENROUTER_API_KEY ? 'openrouter' : process.env.OPENAI_API_KEY ? 'openai' : 'gemini')
+    if (!['gemini', 'openai', 'openrouter'].includes(targetProvider)) {
+      return NextResponse.json({ error: 'Select OpenAI, Gemini or OpenRouter for PDF indexing.' }, { status: 400 })
+    }
 
     if (!targetApiKey) {
       return NextResponse.json({
@@ -176,10 +182,6 @@ export async function POST(req: NextRequest) {
       scored.sort((a, b) => b.score - a.score)
       topChunks = scored.filter(c => c.score > 0.2).slice(0, 8)
 
-      // If still nothing, take top 5 regardless
-      if (!topChunks.length) {
-        topChunks = scored.slice(0, 5)
-      }
     }
 
     if (!topChunks.length) {
@@ -207,8 +209,10 @@ DOCUMENT CONTEXT:
 ${context}`
 
     // Call LLM
-    const llmBaseUrl = targetProvider === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1'
-    const llmModel = apiKey ? (modelName || 'gpt-4o-mini') : 'openai/gpt-4o-mini'
+    const llmBaseUrl = targetProvider === 'openrouter' ? 'https://openrouter.ai/api/v1' :
+      targetProvider === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/openai' : 'https://api.openai.com/v1'
+    const llmModel = (apiKey && modelName) || (targetProvider === 'openrouter' ? 'openai/gpt-4o-mini' :
+      targetProvider === 'gemini' ? 'gemini-3.5-flash-lite' : 'gpt-4o-mini')
 
     let answer = ''
     try {
@@ -236,7 +240,7 @@ ${context}`
     } catch (llmErr: any) {
       console.error('[documents/query] LLM error:', llmErr.message)
       // Return context-only fallback
-      answer = `**AI generation failed** (${llmErr.message})\n\nHere are the most relevant passages from your documents:\n\n${topChunks.slice(0, 3).map((c, i) => `**${c.documentName}:**\n${c.text.slice(0, 300)}…`).join('\n\n')}`
+      answer = `**AI generation unavailable**\n\nHere are the most relevant passages from your documents:\n\n${topChunks.slice(0, 3).map((c, i) => `**${c.documentName}:**\n${c.text.slice(0, 300)}…`).join('\n\n')}`
     }
 
     // Deduplicate sources

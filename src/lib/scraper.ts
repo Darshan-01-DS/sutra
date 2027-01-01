@@ -108,12 +108,23 @@ function isBinaryLikeContentType(contentType: string): boolean {
 
 /** Resolve the best API key and endpoint for OpenRouter/OpenAI calls */
 export function resolveOpenRouterConfig(ai?: AIConfig) {
-  const provider = ai?.key ? ai.provider : process.env.OPENROUTER_API_KEY ? 'openrouter' : process.env.OPENAI_API_KEY ? 'openai' : 'gemini'
+  const provider = ai?.key ? ai.provider || 'openai' : process.env.OPENROUTER_API_KEY ? 'openrouter' : process.env.OPENAI_API_KEY ? 'openai' : 'gemini'
+  if (!['openai','openrouter','gemini','groq','custom'].includes(provider)) return { key: undefined, baseUrl: '', model: '' }
+  if (provider === 'custom') {
+    const baseUrl = process.env.SUTRA_CUSTOM_AI_BASE_URL
+    if (!baseUrl?.startsWith('https://') || ai?.baseUrl !== baseUrl) return { key: undefined, baseUrl: '', model: '' }
+    return { key: ai?.key, baseUrl, model: ai?.model || '' }
+  }
+  if (provider === 'groq') return {
+    key: ai?.key, baseUrl: 'https://api.groq.com/openai/v1',
+    model: ai?.model && ai.model !== 'llama3-8b-8192' ? ai.model : 'llama-3.1-8b-instant',
+  }
   const router = provider === 'openrouter'
   const gemini = provider === 'gemini'
   const key = ai?.key || (router ? process.env.OPENROUTER_API_KEY : gemini ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY)
   const baseUrl = router ? 'https://openrouter.ai/api/v1' : gemini ? 'https://generativelanguage.googleapis.com/v1beta/openai/' : 'https://api.openai.com/v1'
-  const model = (ai?.key && ai.model) || (router ? 'openai/gpt-4o-mini' : gemini ? 'gemini-2.5-flash' : 'gpt-4o-mini')
+  const model = (ai?.key && ai.model && ai.model !== 'gemini-1.5-flash' && ai.model) ||
+    (router ? 'openai/gpt-4o-mini' : gemini ? 'gemini-3.5-flash-lite' : 'gpt-4o-mini')
   return { key, baseUrl, model }
 }
 
@@ -145,7 +156,7 @@ export async function generateSummary(title: string, content?: string, ai?: AICo
     const summary = response.choices[0]?.message?.content?.trim()
     return summary || fallback
   } catch (error: any) {
-    console.warn('generateSummary failed:', error.message)
+    console.warn('generateSummary failed')
     return fallback
   }
 }
@@ -184,7 +195,7 @@ Rules:
     const note = response.choices[0]?.message?.content?.trim()
     return note || safeContent
   } catch (error: any) {
-    console.warn('generateFullContentNote failed:', error.message)
+    console.warn('generateFullContentNote failed')
     return safeContent
   }
 }
@@ -348,7 +359,7 @@ Return ONLY valid JSON:`
 
     return { tags, topics }
   } catch (e: any) {
-    console.warn('autoTag error:', e.message)
+    console.warn('autoTag error')
     return { tags: [], topics: [] }
   }
 }
@@ -363,7 +374,7 @@ export async function getEmbeddingWithKey(text: string, ai?: AIConfig): Promise<
   const key = ai?.key ?? process.env.GEMINI_API_KEY ?? process.env.OPENAI_API_KEY
   const provider = isSystemFallback ? (process.env.GEMINI_API_KEY ? 'gemini' : 'openai') : (ai?.provider ?? 'openai')
 
-  if (!key || !safeText) return []
+  if (!key || !safeText || !['gemini','openrouter','openai'].includes(provider)) return []
 
   try {
     if (provider === 'gemini') {
@@ -393,7 +404,7 @@ export async function getEmbeddingWithKey(text: string, ai?: AIConfig): Promise<
     const res = await openai.embeddings.create({ model: 'text-embedding-3-small', input: safeText })
     return res.data[0].embedding
   } catch (e: any) {
-    console.error('getEmbedding error:', e.message)
+    console.warn('getEmbedding error')
     return []
   }
 }

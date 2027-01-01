@@ -361,32 +361,32 @@ export default function AccountPage() {
                 <div className="form-row" style={{ marginTop: 24 }}>
                   <div className="form-label">AI Provider</div>
                   <select className="form-input" value={provider} onChange={e => {
-                    const v = e.target.value; setProvider(v)
+                    const v = e.target.value; setProvider(v); setApiKey('')
                     if (v === 'openai') { setBaseUrl(''); setModelName('gpt-4o-mini') }
-                    else if (v === 'groq') { setBaseUrl('https://api.groq.com/openai/v1'); setModelName('llama3-8b-8192') }
+                    else if (v === 'groq') { setBaseUrl('https://api.groq.com/openai/v1'); setModelName('llama-3.1-8b-instant') }
                     else if (v === 'openrouter') { setBaseUrl('https://openrouter.ai/api/v1'); setModelName('') }
-                    else if (v === 'gemini') { setBaseUrl(''); setModelName('gemini-1.5-flash') }
+                    else if (v === 'gemini') { setBaseUrl(''); setModelName('gemini-3.5-flash-lite') }
                     else { setBaseUrl(''); setModelName('') }
                   }}>
                     <option value="openai">OpenAI (Default)</option>
                     <option value="groq">Groq</option>
                     <option value="openrouter">OpenRouter</option>
                     <option value="gemini">Google Gemini</option>
-                    <option value="custom">Custom (Ollama / Local)</option>
+                    <option value="custom">Custom (server-approved HTTPS endpoint)</option>
                   </select>
                 </div>
                 {(provider !== 'openai' && provider !== 'gemini') && (
                   <div className="form-row-2">
-                    <div className="form-row"><div className="form-label">Base URL</div><input className="form-input" value={baseUrl} onChange={e => setBaseUrl(e.target.value)} /></div>
+                    <div className="form-row"><div className="form-label">Base URL</div><input className="form-input" value={baseUrl} readOnly={provider !== 'custom'} onChange={e => setBaseUrl(e.target.value)} /></div>
                     <div className="form-row"><div className="form-label">Model Name</div><input className="form-input" value={modelName} onChange={e => setModelName(e.target.value)} placeholder={
                       provider === 'openrouter' ? 'e.g. meta-llama/llama-3-8b-instruct:free' :
-                      provider === 'groq' ? 'e.g. llama3-8b-8192' :
+                      provider === 'groq' ? 'e.g. llama-3.1-8b-instant' :
                       'e.g. llama3'
                     } /></div>
                   </div>
                 )}
                 {provider === 'gemini' && (
-                  <div className="form-row"><div className="form-label">Gemini Model</div><input className="form-input" value={modelName} onChange={e => setModelName(e.target.value)} placeholder="gemini-1.5-flash" /></div>
+                  <div className="form-row"><div className="form-label">Gemini Model</div><input className="form-input" value={modelName} onChange={e => setModelName(e.target.value)} placeholder="gemini-3.5-flash-lite" /></div>
                 )}
                 <div className="form-row">
                   <div className="form-label">{provider === 'openai' ? 'OpenAI API Key' : provider === 'gemini' ? 'Google AI API Key' : 'Provider API Key'}</div>
@@ -395,11 +395,11 @@ export default function AccountPage() {
                   } />
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 16, padding: '10px 12px', background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--r)' }}>
-                  Your key is stored locally in your browser only.
+                  Your key is saved on this browser. Requests send it through Sutra to your chosen provider. Clear it on shared devices.
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="form-save" onClick={handleSaveAI} disabled={savingAI}>{savingAI ? 'Saving…' : 'Save AI Configuration'}</button>
-                  <button className="form-cancel" onClick={() => setApiKey('')}>Clear Key</button>
+                  <button className="form-cancel" onClick={() => { setApiKey(''); localStorage.removeItem('sutra_openai_api_key'); toast('Key removed') }}>Clear Key</button>
                 </div>
               </div>
             )}

@@ -95,8 +95,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Determine API key and provider
-    const targetApiKey = apiKey || process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY
-    const targetProvider = apiKey ? (provider || 'openai') : (process.env.OPENROUTER_API_KEY ? 'openrouter' : 'openai')
+    const targetApiKey = apiKey || process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY
+    const targetProvider = apiKey ? (provider || 'openai') : (process.env.OPENROUTER_API_KEY ? 'openrouter' : process.env.OPENAI_API_KEY ? 'openai' : 'gemini')
+    if (!['gemini', 'openai', 'openrouter'].includes(targetProvider)) {
+      return NextResponse.json({ error: 'Select OpenAI, Gemini or OpenRouter for PDF indexing.' }, { status: 400 })
+    }
     const targetBaseUrl = undefined
 
     if (!targetApiKey) {

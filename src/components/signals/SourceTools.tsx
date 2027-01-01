@@ -47,7 +47,7 @@ export function SourceTools({ item, onOpen, onChange }: {
       const pdf = kind === 'pdf'
       const res = await fetch(pdf ? '/api/documents/process' : path, {
         method: pdf ? 'POST' : 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-openai-api-key': apiKey, 'x-ai-provider': provider },
+        headers: { 'Content-Type': 'application/json', 'x-openai-api-key': apiKey, 'x-ai-provider': provider, 'x-ai-base-url': localStorage.getItem('sutra_ai_base_url') || '', 'x-ai-model': localStorage.getItem('sutra_ai_model') || '' },
         body: JSON.stringify(pdf ? { signalId: item._id, apiKey, provider } : { retry: true }),
       })
       const result = await res.json()

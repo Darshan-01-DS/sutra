@@ -36,6 +36,7 @@ export function ProjectBrief({ items, collectionId, onOpen, onSaved }: {
         if (key) {
           headers['x-openai-api-key'] = key
           headers['x-ai-provider'] = localStorage.getItem('sutra_ai_provider') || 'openai'
+          headers['x-ai-base-url'] = localStorage.getItem('sutra_ai_base_url') || ''
           headers['x-ai-model'] = localStorage.getItem('sutra_ai_model') || ''
         }
         const res = await fetch('/api/ask', { method: 'POST', headers, body: JSON.stringify({ question, ids, collectionId }) })

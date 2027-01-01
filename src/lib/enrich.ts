@@ -4,7 +4,7 @@ import { autoTag, cosineSimilarity, generateSummary, getEmbeddingWithKey, scrape
 
 export function options(req: NextRequest): AIConfig {
   const key = req.headers.get('x-openai-api-key')
-  return key ? { key, provider: req.headers.get('x-ai-provider') || 'openai', model: req.headers.get('x-ai-model') || undefined } : {}
+  return key ? { key, baseUrl: req.headers.get('x-ai-base-url') || undefined, provider: req.headers.get('x-ai-provider') || 'openai', model: req.headers.get('x-ai-model') || undefined } : {}
 }
 
 export function schedule(userId: string, id: string, ai: AIConfig, manual = false) {
