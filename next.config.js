@@ -1,8 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: {
-    serverComponentsExternalPackages: ['mongoose', 'bcryptjs', 'pdf-parse'],
-  },
+  serverExternalPackages: ['mongoose', 'bcryptjs', 'pdf-parse'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '**' },

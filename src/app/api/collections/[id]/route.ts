@@ -7,9 +7,10 @@ import { auth } from '@/auth'
 
 export const dynamic = 'force-dynamic'
 
-type Params = { params: { id: string } }
+type Params = { params: Promise<{ id: string }> }
 
-export async function PATCH(req: NextRequest, { params }: Params) {
+export async function PATCH(req: NextRequest, { params: pending }: Params) {
+  const params = await pending
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -30,7 +31,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   return NextResponse.json({ ...updated, _id: String((updated as any)._id) })
 }
 
-export async function DELETE(_req: NextRequest, { params }: Params) {
+export async function DELETE(_req: NextRequest, { params: pending }: Params) {
+  const params = await pending
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
