@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { connectDB } from '@/lib/mongodb'
 import SignalModel from '@/lib/models/Signal'
-import { CollectionModel } from '@/lib/models/Collection'
+import { DocumentChunkModel } from '@/lib/models/DocumentChunk'
+import { ActivityModel, CollectionModel } from '@/lib/models/Collection'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
@@ -16,7 +17,9 @@ export async function DELETE() {
     await connectDB()
     const userId = session.user.id
 
-    // Delete all signals and clear signalIds from collections
+    const owned = await SignalModel.distinct('_id', { userId })
+    await DocumentChunkModel.deleteMany({ userId })
+    await ActivityModel.deleteMany({ $or: [{ userId }, { userId: { $exists: false }, signalId: { $in: owned } }] })
     await Promise.all([
       SignalModel.deleteMany({ userId }),
       CollectionModel.updateMany({ userId }, { $set: { signalIds: [] } }),
@@ -24,6 +27,6 @@ export async function DELETE() {
 
     return NextResponse.json({ success: true })
   } catch (e: any) {
-    return NextResponse.json({ error: e.message || 'Failed to clear signals' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to clear signals' }, { status: 500 })
   }
 }

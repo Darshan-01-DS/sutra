@@ -9,11 +9,11 @@ export const maxDuration = 30
 
 export async function GET(req: NextRequest) {
   try {
-    await connectDB()
-
     const session = await auth()
-    const userId = session?.user?.id
-    const userFilter: Record<string, any> = userId ? { userId } : {}
+  const userId = session?.user?.id
+  if (!userId) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
+  await connectDB()
+    const userFilter: Record<string, any> = { userId }
 
     // 1. Manually added queue
     const manualQueue = await SignalModel.find(
@@ -42,6 +42,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ manualQueue, aiQueue })
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: "Could not load your library." }, { status: 500 })
   }
 }

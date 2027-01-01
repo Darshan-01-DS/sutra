@@ -9,15 +9,15 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export async function GET(req: NextRequest) {
-  await connectDB()
-
   const session = await auth()
   const userId = session?.user?.id
+  if (!userId) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
+  await connectDB()
 
   const q = req.nextUrl.searchParams.get('q')?.trim()
   if (!q) return NextResponse.json({ data: [], total: 0 })
 
-  const userFilter: Record<string, any> = userId ? { userId } : {}
+  const userFilter: Record<string, any> = { userId }
 
   // Keyword search via MongoDB text index
   const [keywordResults, queryEmbedding] = await Promise.all([

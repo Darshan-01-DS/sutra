@@ -8,19 +8,19 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export async function GET(req: NextRequest) {
-  await connectDB()
-
   const session = await auth()
   const userId = session?.user?.id
+  if (!userId) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
+  await connectDB()
   const q = req.nextUrl.searchParams.get('q')?.trim().toLowerCase()
 
   const pipeline: any[] = []
-  if (userId) pipeline.push({ $match: { userId } })
+  pipeline.push({ $match: { userId } })
   pipeline.push(
     { $unwind: '$tags' },
     // Normalize: strip leading '#' from any legacy stored tags
     { $addFields: { tags: { $ltrim: { input: '$tags', chars: '#' } } } },
-    ...(q ? [{ $match: { tags: { $regex: `^${q}`, $options: 'i' } } }] : []),
+    ...(q ? [{ $match: { tags: { $regex: `^${q.slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, $options: 'i' } } }] : []),
     { $group: { _id: '$tags', count: { $sum: 1 } } },
     { $sort: { count: -1 } },
     { $limit: q ? 8 : 30 },

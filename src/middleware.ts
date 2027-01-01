@@ -12,7 +12,7 @@ export default auth((req: any) => {
   // Exclude auth endpoints explicitly, though api endpoints generally don't redirect to /login in an SPA,
   // returning 401 is better, but the prompt says to bypass /api
   const isApiRoute = path.startsWith('/api')
-  const isPublic = isAuthRoute
+  const isPublic = isAuthRoute || path === '/' || path === '/sutra-extension.zip'
 
   if (!isLoggedIn && !isPublic && !isApiRoute) {
     const loginUrl = new URL('/login', req.url)

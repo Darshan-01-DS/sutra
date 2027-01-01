@@ -8,7 +8,8 @@ export async function GET() {
   const start = Date.now()
 
   try {
-    await connectDB()
+    const db = await connectDB()
+    await db.connection.db!.admin().ping()
 
     return NextResponse.json({
       status: 'ok',
@@ -20,7 +21,7 @@ export async function GET() {
     return NextResponse.json({
       status: 'error',
       database: 'disconnected',
-      error: error instanceof Error ? error.message : 'Unknown',
+      error: 'Service temporarily unavailable',
     }, { status: 503 })
   }
 }

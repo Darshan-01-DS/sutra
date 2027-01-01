@@ -15,15 +15,15 @@ export async function PATCH(req: NextRequest, { params: pending }: Params) {
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   await connectDB()
-  const collection = await CollectionModel.findById(params.id).lean()
+  if (!/^[a-f\d]{24}$/i.test(params.id)) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
+  const collection = await CollectionModel.findOne({ _id: params.id, userId: session.user.id }).lean()
   if (!collection) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  if ((collection as any).userId !== session.user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const body = await req.json().catch(() => ({}))
   const { name, description, color, icon } = body
 
-  const updated = await CollectionModel.findByIdAndUpdate(
-    params.id,
+  const updated = await CollectionModel.findOneAndUpdate(
+    { _id: params.id, userId: session.user.id },
     { $set: { name, description, color, icon } },
     { new: true, lean: true }
   )
@@ -37,9 +37,9 @@ export async function DELETE(_req: NextRequest, { params: pending }: Params) {
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   await connectDB()
-  const collection = await CollectionModel.findById(params.id).lean()
+  if (!/^[a-f\d]{24}$/i.test(params.id)) return NextResponse.json({ error: 'Invalid id' }, { status: 400 })
+  const collection = await CollectionModel.findOne({ _id: params.id, userId: session.user.id }).lean()
   if (!collection) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  if ((collection as any).userId !== session.user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   // Remove this collection from all signals' collectionIds
   await SignalModel.updateMany(
@@ -47,6 +47,6 @@ export async function DELETE(_req: NextRequest, { params: pending }: Params) {
     { $pull: { collectionIds: params.id } }
   )
 
-  await CollectionModel.findByIdAndDelete(params.id)
+  await CollectionModel.deleteOne({ _id: params.id, userId: session.user.id })
   return NextResponse.json({ success: true })
 }

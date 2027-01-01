@@ -10,11 +10,11 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export async function GET(req: NextRequest) {
-  await connectDB()
-
   const session = await auth()
   const userId = session?.user?.id
-  const userFilter: Record<string, any> = userId ? { userId } : {}
+  if (!userId) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
+  await connectDB()
+  const userFilter: Record<string, any> = { userId }
 
   const now = new Date()
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
@@ -24,18 +24,18 @@ export async function GET(req: NextRequest) {
       SignalModel.countDocuments(userFilter),
       SignalModel.countDocuments({ createdAt: { $gte: weekAgo }, ...userFilter }),
       SignalModel.aggregate([
-        ...(userId ? [{ $match: { userId } }] : []),
+        { $match: { userId } },
         { $group: { _id: '$type', count: { $sum: 1 } } }
       ]),
       SignalModel.aggregate([
-        ...(userId ? [{ $match: { userId } }] : []),
+        { $match: { userId } },
         { $unwind: '$tags' },
         { $group: { _id: '$tags', count: { $sum: 1 }, signals: { $push: '$_id' } } },
         { $sort: { count: -1 } },
         { $limit: 30 },
       ]),
       SignalModel.aggregate([
-        ...(userId ? [{ $match: { userId } }] : []),
+        { $match: { userId } },
         {
           $project: {
             topics: {
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
         { $sort: { count: -1 } },
         { $limit: 30 },
       ]),
-      ActivityModel.find().sort({ createdAt: -1 }).limit(20).lean(),
+      ActivityModel.find({ userId }).sort({ createdAt: -1 }).limit(20).lean(),
       SignalModel.find(
         userFilter,
         {
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Build topics array (merge manual tags and AI topics)
-  const merged: Record<string, any> = {}
+  const merged: Record<string, any> = Object.create(null)
   for (const t of tagsAgg) {
     merged[t._id] = { name: t._id, count: t.count, signals: t.signals.map(String) }
   }

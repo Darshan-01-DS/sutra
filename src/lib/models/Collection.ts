@@ -3,7 +3,7 @@ import mongoose, { Schema, Model } from 'mongoose'
 
 const CollectionSchema = new Schema(
   {
-    userId:      { type: String, index: true },  // MongoDB User _id as string
+    userId:      { type: String, index: true, required: true },  // MongoDB User _id as string
     name:        { type: String, required: true, maxlength: 100 },
     description: { type: String, maxlength: 500 },
     signalIds:   { type: [Schema.Types.ObjectId], ref: 'Signal', default: [] },
@@ -20,6 +20,7 @@ export const CollectionModel: Model<any> =
 // Activity model — inlined here
 const ActivitySchema = new Schema(
   {
+    userId:      { type: String, required: true, index: true },
     type:        { type: String, enum: ['saved','tagged','linked','viewed','highlighted','cluster_grew'], required: true },
     message:     { type: String, required: true },
     signalId:    { type: Schema.Types.ObjectId, ref: 'Signal' },

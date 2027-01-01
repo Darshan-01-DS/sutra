@@ -8,14 +8,14 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 30
 
 const schema = z.object({
-  name:     z.string().min(2).max(100),
-  email:    z.string().email().max(255),
+  name:     z.string().trim().min(2).max(100),
+  email:    z.string().trim().toLowerCase().email().max(255),
   password: z.string().min(8).max(128)
 })
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json()
+    const body = await req.json().catch(() => null)
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: 'Invalid data' }, { status: 400 })
     
@@ -35,6 +35,7 @@ export async function POST(req: Request) {
     
     return NextResponse.json({ success: true, user: { id: user._id, name: user.name, email: user.email } })
   } catch (e: any) {
-    return NextResponse.json({ error: e.message || 'Registration failed' }, { status: 500 })
+    if (e?.code === 11000) return NextResponse.json({ error: 'Email already in use' }, { status: 409 })
+    return NextResponse.json({ error: 'Sign-up is temporarily unavailable. Please try again shortly.' }, { status: 503 })
   }
 }

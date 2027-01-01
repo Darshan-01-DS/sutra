@@ -24,13 +24,13 @@ const CLUSTER_COLORS = [
 
 export async function GET(req: NextRequest) {
   try {
-    await connectDB()
-
     const session = await auth()
-    const userId = session?.user?.id
+  const userId = session?.user?.id
+  if (!userId) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
+  await connectDB()
 
     const filter: Record<string, any> = { embedding: { $exists: true, $not: { $size: 0 } } }
-    if (userId) filter.userId = userId
+    filter.userId = userId
 
     const signals = await SignalModel.find(
       filter,

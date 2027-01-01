@@ -9,15 +9,15 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export async function GET(req: NextRequest) {
-  await connectDB()
-
   const session = await auth()
   const userId = session?.user?.id
+  if (!userId) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
+  await connectDB()
 
   const focusId = req.nextUrl.searchParams.get('focusId')
 
   const filter: Record<string, any> = {}
-  if (userId) filter.userId = userId
+  filter.userId = userId
 
   // Fetch recent 100 signals with embeddings
   const signals = await SignalModel.find(

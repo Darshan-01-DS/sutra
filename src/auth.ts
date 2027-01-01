@@ -9,7 +9,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 
 const loginSchema = z.object({
-  email: z.string().email().max(255),
+  email: z.string().trim().toLowerCase().email().max(255),
   password: z.string().min(8).max(128),
 })
 
@@ -67,6 +67,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
+    async signIn({ user, account, profile }) {
+      if (!user.email) return false
+      return account?.provider !== 'google' || profile?.email_verified === true
+    },
     async jwt({ token, user, account }) {
       if (user) {
         if (account && account.provider !== 'credentials') {
@@ -127,11 +131,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           ? await UserModel.findById(resolvedUserId).select('name image').lean() as { name?: string | null; image?: string | null } | null
           : dbUser
 
-        if (freshUser) {
+        if (!freshUser) {
+          session.user.id = ''
+        } else {
           session.user.name = freshUser.name ?? session.user.name
           session.user.image = freshUser.image ?? session.user.image
         }
-      } catch {}
+      } catch {
+        session.user.id = ''
+      }
 
       return session
     },

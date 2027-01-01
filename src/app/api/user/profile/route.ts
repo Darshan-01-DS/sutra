@@ -15,7 +15,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
     return NextResponse.json(user)
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 })
+    return NextResponse.json({ error: 'Account service unavailable' }, { status: 500 })
   }
 }
 
@@ -36,6 +36,6 @@ export async function PATCH(req: Request) {
     
     return NextResponse.json({ success: true, user })
   } catch (e: any) {
-    return NextResponse.json({ error: e.message || 'Update failed' }, { status: 500 })
+    return NextResponse.json({ error: 'Account service unavailable' }, { status: 500 })
   }
 }

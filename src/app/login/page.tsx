@@ -1,7 +1,7 @@
 'use client'
 // src/app/login/page.tsx — Split-screen login page
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -20,13 +20,19 @@ export default function LoginPage() {
   const [loading, setLoading]   = useState(false)
   const router = useRouter()
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('error')) {
+      setError('Sign-in did not finish. Try your original sign-in method again in a moment.')
+    }
+  }, [])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email || !password) { setError('Email and password required'); return }
     setLoading(true); setError('')
     try {
       const res = await signIn('credentials', { email, password, redirect: false })
-      if (res?.error) setError('Invalid email or password')
+      if (!res || res.error) setError(res?.error === 'CredentialsSignin' ? 'Check your email and password or try your original sign-in method.' : 'Sign-in is temporarily unavailable. Please try again shortly.')
       else { router.push('/dashboard'); router.refresh() }
     } catch { setError('An error occurred during sign in') }
     finally { setLoading(false) }
