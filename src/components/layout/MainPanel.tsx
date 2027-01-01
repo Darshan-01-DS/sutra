@@ -23,7 +23,7 @@ interface MainPanelProps {
   onViewModeChange: (m: 'grid' | 'list') => void
   title: string
   subtitle: string
-  onSave: (data: any) => void
+  onSave: (data: any) => Promise<string | null>
   onUploadFile?: (file: File, notes?: string, tags?: string[], collectionIds?: string[]) => Promise<void>
   saving: boolean
   resurface: ResurfaceItem[]
@@ -234,12 +234,12 @@ export function MainPanel({
       )}
 
       {/* Capture zone */}
-      <CaptureZone onSave={onSave} onUploadFile={onUploadFile} saving={saving} captureRef={captureRef} collections={collections} onCreateCollection={onCreateCollection} />
+      <CaptureZone onOpen={onOpenDrawer} onSave={onSave} onUploadFile={onUploadFile} saving={saving} captureRef={captureRef} collections={collections} onCreateCollection={onCreateCollection} />
 
       {/* Scrollable content */}
       <div className="content-scroll">
         {/* Resurface banners */}
-        {visibleResuface.map(item => (
+        {visibleResuface.slice(0,1).map(item => (
           <ResurfaceBanner
             key={item.signal._id}
             item={item}

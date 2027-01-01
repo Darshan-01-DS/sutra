@@ -1,66 +1,38 @@
-// src/app/api/search/route.ts
 import { NextRequest, NextResponse } from 'next/server'
+import { auth } from '@/auth'
 import { connectDB } from '@/lib/mongodb'
 import SignalModel from '@/lib/models/Signal'
+import { escapeText, passage } from '@/lib/evidence'
 import { getEmbedding, cosineSimilarity } from '@/lib/scraper'
-import { auth } from '@/auth'
 
 export const dynamic = 'force-dynamic'
-export const revalidate = 0
-
 export async function GET(req: NextRequest) {
   const session = await auth()
   const userId = session?.user?.id
-  if (!userId) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
-  await connectDB()
-
-  const q = req.nextUrl.searchParams.get('q')?.trim()
+  if (!userId) return NextResponse.json({ error: 'Sign in again.' }, { status: 401 })
+  const q = req.nextUrl.searchParams.get('q')?.trim().slice(0,180)
   if (!q) return NextResponse.json({ data: [], total: 0 })
-
-  const userFilter: Record<string, any> = { userId }
-
-  // Keyword search via MongoDB text index
-  const [keywordResults, queryEmbedding] = await Promise.all([
-    SignalModel.find(
-      { $text: { $search: q }, ...userFilter },
-      { score: { $meta: 'textScore' } }
-    )
-      .sort({ score: { $meta: 'textScore' } })
-      .limit(30)
-      .lean(),
-    getEmbedding(q),
-  ])
-
-  // If we have embeddings, do semantic search too
-  let semanticResults: any[] = []
-  if (queryEmbedding.length) {
-    const allWithEmbeddings = await SignalModel.find(
-      { embedding: { $exists: true, $not: { $size: 0 } }, ...userFilter },
-      { embedding: 1, title: 1, type: 1, tags: 1, source: 1, createdAt: 1, thumbnail: 1, isFavorite: 1 }
-    ).lean()
-
-    semanticResults = allWithEmbeddings
-      .map(s => ({
-        ...s,
-        _score: cosineSimilarity(queryEmbedding, s.embedding ?? []),
-      }))
-      .filter(s => s._score > 0.5)
-      .sort((a, b) => b._score - a._score)
-      .slice(0, 20)
-  }
-
-  // Merge + deduplicate, semantic first
+  await connectDB()
+  const pattern = new RegExp(escapeText(q), 'i')
+  const fields = 'title type tags createdAt url source content cue'
+  const exact = await SignalModel.find({ userId, $or: ['title','cue','tags','url','content'].map(k => ({ [k]: pattern })) })
+    .select(fields).sort({ createdAt: -1 }).limit(30).lean()
+  const keywords = await SignalModel.find({ userId, $text: { $search: q } })
+    .select(fields).sort({ score: { $meta: 'textScore' } }).limit(20).lean().catch(() => [])
+  const vector = exact.length || q.length < 3 ? [] : await getEmbedding(q)
+  const related = vector.length ? await SignalModel.find({ userId, 'embedding.0': { $exists: true } })
+    .select(fields + ' embedding').sort({ createdAt: -1 }).limit(500).lean() : []
+  const ranked = related.map(s => ({ s, score: cosineSimilarity(vector,s.embedding) }))
+    .filter(x => x.score > 0.55).sort((a,b) => b.score-a.score).slice(0,10).map(x => x.s)
   const seen = new Set<string>()
-  const merged: any[] = []
-
-  for (const s of semanticResults) {
+  exact.sort((a,b) => Number(pattern.test(b.title)) - Number(pattern.test(a.title)))
+  const data = [...exact, ...keywords, ...ranked].flatMap((s,i) => {
     const id = String(s._id)
-    if (!seen.has(id)) { seen.add(id); merged.push({ ...s, matchType: 'semantic', _id: id }) }
-  }
-  for (const s of keywordResults) {
-    const id = String(s._id)
-    if (!seen.has(id)) { seen.add(id); merged.push({ ...s, matchType: 'keyword', _id: id }) }
-  }
-
-  return NextResponse.json({ data: merged, total: merged.length })
+    if (seen.has(id)) return []
+    seen.add(id)
+    const text = s.cue && pattern.test(s.cue) ? s.cue : s.content || s.url || ''
+    return [{ _id: id, title: s.title, source: s.source, type: s.type, tags: s.tags,
+      excerpt: passage(text,q,165).excerpt, matchType: i < exact.length + keywords.length ? 'keyword' : 'semantic' }]
+  }).slice(0,30)
+  return NextResponse.json({ data, total: data.length })
 }

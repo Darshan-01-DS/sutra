@@ -141,10 +141,16 @@ export async function POST(req: NextRequest) {
 
     // Extract text
     let rawText = ''
+    const pages: string[] = []
     try {
       const pdfParse = require('pdf-parse')
       const parseFn = pdfParse.default || pdfParse
-      const pdfData = await parseFn(pdfBuffer, { max: 0 })
+      const pdfData = await parseFn(pdfBuffer, { max: 0, pagerender: async (page: any) => {
+        const data = await page.getTextContent()
+        const text = data.items.map((item: any) => item.str).join(' ').trim()
+        pages[page.pageNumber - 1] = text
+        return text
+      } })
       rawText = pdfData.text?.trim() ?? ''
     } catch (e: any) {
       return NextResponse.json({
@@ -159,7 +165,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Chunk and embed
-    const chunks = chunkText(rawText, 800, 150)
+    const parts = pages.flatMap((text,i) => chunkText(text, 350, 60).map(part => ({ text: part, pageHint: i+1 })))
+    const chunks = parts.map(part => part.text)
     if (!chunks.length) {
       return NextResponse.json({ error: 'No text chunks could be generated from this PDF.' }, { status: 422 })
     }
@@ -183,6 +190,7 @@ export async function POST(req: NextRequest) {
           text: batch[j],
           embedding: embeddings[j],
           metadata: {
+            pageHint: parts[i + j].pageHint,
             fileName: signal.fileName ?? signal.title ?? 'document.pdf',
             uploadDate: signal.createdAt ?? new Date(),
           },
@@ -196,8 +204,9 @@ export async function POST(req: NextRequest) {
       }, { status: 500 })
     }
 
+    if (!await SignalModel.exists({ _id: signalId, userId })) return NextResponse.json({ error: 'Source removed' }, { status: 404 })
     await DocumentChunkModel.insertMany(docs)
-    await SignalModel.updateOne({ _id: signalId, userId }, { $set: { embeddingStatus: 'done' } })
+    await SignalModel.updateOne({ _id: signalId, userId }, { $set: { pageCount: pages.length } })
 
     return NextResponse.json({
       success: true,

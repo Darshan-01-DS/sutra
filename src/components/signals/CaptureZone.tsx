@@ -18,7 +18,8 @@ interface CaptureZoneProps {
   onSave: (data: {
     url?: string; content?: string; title?: string; type?: SignalType
     tags?: string[]; collectionIds?: string[]
-  }) => void
+  }) => Promise<string | null>
+  onOpen: (id: string) => void
   onUploadFile?: (file: File, notes?: string, tags?: string[], collectionIds?: string[]) => Promise<void>
   saving: boolean
   captureRef?: React.RefObject<HTMLTextAreaElement | null>
@@ -26,7 +27,7 @@ interface CaptureZoneProps {
   onCreateCollection?: (name: string, emoji: string) => Promise<Collection>
 }
 
-export function CaptureZone({ onSave, onUploadFile, saving, captureRef, collections = [], onCreateCollection }: CaptureZoneProps) {
+export function CaptureZone({ onSave, onOpen, onUploadFile, saving, captureRef, collections = [], onCreateCollection }: CaptureZoneProps) {
   const [text, setText]         = useState('')
   const [urlOpen, setUrlOpen]   = useState(false)
   const [url, setUrl]           = useState('')
@@ -48,21 +49,46 @@ export function CaptureZone({ onSave, onUploadFile, saving, captureRef, collecti
   const textareaRef = captureRef ?? localTextareaRef
   const urlRef = useRef<HTMLInputElement>(null)
 
-  const handleSend = useCallback(() => {
+  const [cue, setCue] = useState('')
+  const [saved, setSaved] = useState('')
+  const submit = useRef({ body: '', id: '', busy: false })
+  const handleSend = useCallback(async () => {
+    if (saving || submit.current.busy) return
     const trimUrl  = url.trim()
     const trimText = text.trim()
     if (!trimUrl && !trimText) return
 
     const payload: any = {}
     if (trimUrl)              payload.url     = trimUrl
-    if (trimText && !trimUrl) payload.content = trimText
+    if (trimText && !trimUrl && /^https?:\/\/\S+$/i.test(trimText)) payload.url = trimText
+    else if (trimText) payload.content = trimText
+    if (cue.trim()) payload.cue = cue.trim()
     if (typeTab !== 'auto')   payload.type    = typeTab
     if (tags.length)          payload.tags    = tags.map(t => t.replace(/^#/, ''))
     if (collectionIds.length) payload.collectionIds = collectionIds
 
-    onSave(payload)
+    const body = JSON.stringify(payload)
+    if (body !== submit.current.body) submit.current = { body, id: crypto.randomUUID(), busy: false }
+    payload.requestId = submit.current.id
+    submit.current.busy = true
+    setSaved('')
+    try {
+      if (payload.url) {
+        const check = await fetch('/api/signals?limit=1&url=' + encodeURIComponent(payload.url)).catch(() => null)
+        const existing = check?.ok ? (await check.json()).data?.[0] : null
+        if (existing && !confirm('This link is already saved. Save another copy? Cancel to open the existing item and keep your draft.')) {
+          onOpen(existing._id)
+          return
+        }
+      }
+      const id = await onSave(payload)
+      if (!id) return
+      setSaved(id)
+      submit.current.body = ''
+    } finally { submit.current.busy = false }
+    setCue('')
     setText(''); setUrl(''); setUrlOpen(false); setTags([]); setCollectionIds([])
-  }, [url, text, typeTab, tags, collectionIds, onSave])
+  }, [url, text, typeTab, tags, collectionIds, onSave, saving, onOpen, cue])
 
   // Direct ImageKit upload
   const doDirectUpload = useCallback(async (file: File): Promise<string | null> => {
@@ -98,13 +124,14 @@ export function CaptureZone({ onSave, onUploadFile, saving, captureRef, collecti
     setUploadStatus('uploading'); setUploadProgress(0); setUploadMsg(`Uploading ${pendingFile.name}…`)
     try {
       const normalizedTags = tags.map(t => t.replace(/^#/, ''))
-      const directUrl = await doDirectUpload(pendingFile)
+      const directUrl = pendingFile.size <= 3800000 && onUploadFile ? null : await doDirectUpload(pendingFile)
       if (directUrl) {
-        await onSave({
+        const savedId = await onSave({
           url: directUrl, title: pendingFile.name,
           type: pendingFile.type.includes('pdf') ? 'pdf' : pendingFile.type.includes('image') ? 'image' : 'note',
           content: fileNotes.trim() || undefined, tags: normalizedTags, collectionIds,
         })
+        if (!savedId) throw Error('Save unconfirmed. Try again.')
       } else if (onUploadFile) {
         await onUploadFile(pendingFile, fileNotes.trim() || undefined, normalizedTags, collectionIds)
       }
@@ -137,7 +164,7 @@ export function CaptureZone({ onSave, onUploadFile, saving, captureRef, collecti
     }
     const pasted = e.clipboardData.getData('text')
     if (/^https?:\/\//.test(pasted.trim())) {
-      e.preventDefault(); setUrl(pasted.trim()); setUrlOpen(true); setText('')
+      e.preventDefault(); setUrl(pasted.trim()); setUrlOpen(true)
       setTimeout(() => urlRef.current?.focus(), 50)
     }
   }, [handleFileSelected])
@@ -192,6 +219,7 @@ export function CaptureZone({ onSave, onUploadFile, saving, captureRef, collecti
         ref={textareaRef as any}
         className="capture-textarea"
         placeholder={dragOver ? 'Drop to upload…' : 'Capture a signal… paste a URL, drop a thought, or upload a file'}
+        disabled={saving}
         value={text}
         onChange={e => setText(e.target.value)}
         onPaste={handlePaste}
@@ -201,6 +229,10 @@ export function CaptureZone({ onSave, onUploadFile, saving, captureRef, collecti
         rows={3}
       />
 
+      {saved && <button type="button" className="study-link" onClick={() => onOpen(saved)}>Saved · Open your source ↗</button>}
+      {(text.trim() || url.trim()) && <input className="study-cue" aria-label="Why save this?" value={cue}
+        maxLength={300} disabled={saving} onChange={e => setCue(e.target.value)}
+        placeholder="Why save this? e.g. Use in Friday’s design review (optional)" />}
       {/* Tags row — new premium component */}
       <TagsInput tags={tags} onChange={setTags} placeholder="Add tags..." />
 

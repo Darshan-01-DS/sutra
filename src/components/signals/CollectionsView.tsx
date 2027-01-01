@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react'
 import type { Collection, Signal } from '@/types'
+import { ProjectBrief } from './ProjectBrief'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface CollectionsViewProps {
@@ -35,14 +36,23 @@ export function CollectionsView({
 
   useEffect(() => {
     if (!activeCollectionId) return
+    const ac = new AbortController()
     setLoadingSignals(true)
-    fetch(`/api/signals?collectionId=${activeCollectionId}&limit=50`)
-      .then(r => r.json())
-      .then(data => {
-        setSignals(Array.isArray(data.data) ? data.data : [])
-        setLoadingSignals(false)
-      })
-      .catch(() => setLoadingSignals(false))
+    setSignals([])
+    async function load() {
+      const result: Signal[] = []
+      for (let page = 1; ; page++) {
+        const response = await fetch('/api/signals?collectionId=' + activeCollectionId + '&limit=25&page=' + page, { signal: ac.signal })
+        if (!response.ok) throw Error()
+        const data = await response.json()
+        result.push(...data.data)
+        if (!data.hasMore) break
+      }
+      if (!ac.signal.aborted) setSignals(result)
+    }
+    load().catch(() => { if (!ac.signal.aborted) setCreateError('Could not load this collection.') })
+      .finally(() => { if (!ac.signal.aborted) setLoadingSignals(false) })
+    return () => ac.abort()
   }, [activeCollectionId])
 
   const createCollection = async () => {
@@ -211,6 +221,11 @@ export function CollectionsView({
             </div>
           </div>
 
+          {!loadingSignals && signals.length >= 2 && <ProjectBrief key={activeCol._id} items={signals}
+            collectionId={activeCol._id} onOpen={onOpenDrawer} onSaved={item => {
+              setSignals(list => [item, ...list.filter(s => s._id !== item._id)])
+              onRefreshCollections()
+            }} />}
           {loadingSignals ? (
             <div className="cv-signals-loading">
               {Array.from({ length: 4 }).map((_, i) => (

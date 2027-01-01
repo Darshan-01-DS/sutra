@@ -206,22 +206,25 @@ export function AppShell() {
   }) => {
     const result = await saveSignal(data)
     if (result.signal) {
-      addToast('Signal saved ✦', 'success')
+      addToast('Saved to your library', 'success')
       refreshStats()
       if (data.collectionIds?.length) refreshCollections()
+      return result.signal._id
     } else {
       addToast(result.error ?? 'Failed to save signal', 'error')
+      return null
     }
   }, [saveSignal, addToast, refreshStats, refreshCollections])
 
   const handleUploadFile = useCallback(async (file: File, notes?: string, tags?: string[], collectionIds?: string[]) => {
-    const result = await uploadFile(file, notes)
+    const result = await uploadFile(file, notes, tags, collectionIds)
     if (result.signal) {
       addToast('File uploaded ✦', 'success')
       refreshStats()
       if (collectionIds?.length) refreshCollections()
     } else {
       addToast(result.error ?? 'Failed to upload file', 'error')
+      throw Error(result.error || 'Upload failed')
     }
   }, [uploadFile, addToast, refreshStats, refreshCollections])
 
@@ -358,7 +361,7 @@ export function AppShell() {
 
   // Capture button: focus capture textarea, switch to 'all' view if needed
   const handleCapture = useCallback(() => {
-    if (activeView !== 'all' && activeView !== 'resurface') {
+    if (activeView !== 'all') {
       setActiveView('all')
       setTimeout(() => captureRef.current?.focus(), 100)
     } else {
@@ -407,7 +410,7 @@ export function AppShell() {
           onUploadFile={handleUploadFile}
           saving={saving}
           resurface={stats?.resurface ?? []}
-          onRefresh={refresh}
+          onRefresh={() => { refresh(); refreshStats() }}
           onOpenDrawer={openDrawer}
           activeCardId={activeCardId}
           selectedIds={selectedIds}

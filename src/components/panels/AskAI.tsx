@@ -8,6 +8,8 @@ interface Source {
   url?: string
   source?: string
   type: string
+  excerpt?: string
+  page?: number
   score: number
 }
 
@@ -167,7 +169,7 @@ export function AskAI({ onOpenDrawer, apiKey }: AskAIProps) {
                 className="ask-ai-sources-label"
                 style={{ display: 'inline-block', background: 'var(--bg5)', color: 'var(--text2)', padding: '2px 8px', borderRadius: 10, fontSize: 10, marginBottom: 8 }}
               >
-                {result.sources.length} source{result.sources.length > 1 ? 's' : ''} used
+                {result.sources.length} source{result.sources.length > 1 ? 's' : ''} to check
               </div>
               {result.sources.map((source, index) => (
                 <button
@@ -178,8 +180,9 @@ export function AskAI({ onOpenDrawer, apiKey }: AskAIProps) {
                 >
                   <span className="ask-ai-source-icon">{typeLabel[source.type] ?? 'Item'}</span>
                   <span className="ask-ai-source-num">[{index + 1}]</span>
-                  <span className="ask-ai-source-title">{source.title.slice(0, 55)}</span>
-                  <span className="ask-ai-source-score">{Math.round(source.score * 100)}%</span>
+                  <span className="study-source">{source.title.slice(0, 55)}{source.page ? ' · p. ' + source.page : ''}
+                    <small>{source.excerpt}</small>
+                  </span>
                 </button>
               ))}
             </div>
@@ -192,7 +195,7 @@ export function AskAI({ onOpenDrawer, apiKey }: AskAIProps) {
           <div style={{ fontSize: 11, color: 'var(--text3)', lineHeight: 1.6 }}>
             Ask questions about your saved articles, videos,<br />
             notes, and uploaded PDFs. The AI searches across<br />
-            your entire library automatically.
+            your saved text for supporting passages.
           </div>
           <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
             {[

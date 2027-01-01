@@ -13,6 +13,7 @@ interface SearchResult {
   createdAt: string
   matchType: 'semantic' | 'keyword'
   url?: string
+  excerpt?: string
 }
 
 interface Props {
@@ -33,16 +34,18 @@ export function SearchOverlay({ onClose, onOpenSignal }: Props) {
     inputRef.current?.focus()
   }, [])
 
-  const search = useCallback(async (q: string) => {
-    if (!q.trim()) { setResults([]); setSelectedIndex(0); return }
+  const current = useRef(0)
+  const search = useCallback(async (q: string, id: number) => {
+    if (!q.trim()) { setLoading(false); setResults([]); setSelectedIndex(0); return }
     setLoading(true)
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`)
       const data = await res.json()
+      if (id !== current.current) return
       setResults(data.data ?? [])
       setSelectedIndex(0)
-    } finally {
-      setLoading(false)
+    } catch { if (id === current.current) setResults([]) } finally {
+      if (id === current.current) setLoading(false)
     }
   }, [])
 
@@ -50,13 +53,11 @@ export function SearchOverlay({ onClose, onOpenSignal }: Props) {
     const q = e.target.value
     setQuery(q)
     clearTimeout(debounce.current)
-    debounce.current = setTimeout(() => search(q), 300)
+    const id = ++current.current
+    debounce.current = setTimeout(() => search(q, id), 250)
   }
 
   const handleResultClick = (result: SearchResult) => {
-    if (result.url) {
-      window.open(result.url, '_blank', 'noopener,noreferrer')
-    }
     onOpenSignal(result._id)
     onClose()
   }
@@ -116,7 +117,7 @@ export function SearchOverlay({ onClose, onOpenSignal }: Props) {
 
           {!loading && !query && (
             <div className="search-empty" style={{ padding: '24px' }}>
-              Type to search across all your signals — semantically
+              Find a title, passage, link, tag or reason you saved it
             </div>
           )}
 
@@ -131,7 +132,7 @@ export function SearchOverlay({ onClose, onOpenSignal }: Props) {
                 onClick={() => handleResultClick(r)}
               >
                 <span className={`search-result-type ${cfg.badgeClass}`}>{cfg.label}</span>
-                <div className="search-result-title">{r.title}</div>
+                <div className="study-source">{r.title}<small>{r.excerpt}</small></div>
                 <div className="search-result-match" style={{ color: r.matchType === 'semantic' ? 'var(--violet)' : 'var(--text3)' }}>
                   {r.matchType}
                 </div>

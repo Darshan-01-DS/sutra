@@ -63,6 +63,25 @@ export function useSignals(opts: UseSignalsOptions = {}) {
     fetchPage(1, true)
   }, [opts.type, opts.tag, opts.topic, opts.collectionId, opts.sort]) // eslint-disable-line
 
+  const pending = signals.filter(s => ['pending','working'].includes(s.processing || '')).slice(0,5).map(s => s._id).join(',')
+  useEffect(() => {
+    if (!pending) return
+    const abort = new AbortController()
+    let attempts = 0
+    const timer = setInterval(() => {
+      if (++attempts >= 9) clearInterval(timer)
+      for (const id of pending.split(',')) {
+        fetch('/api/signals/' + id + '?preview=1', { signal: abort.signal })
+          .then(async r => {
+            if (!r.ok) return
+            const next = await r.json()
+            if (!abort.signal.aborted) setSignals(list => list.map(s => s._id === id ? next : s))
+          }).catch(() => {})
+      }
+    }, 3500)
+    return () => { abort.abort(); clearInterval(timer) }
+  }, [pending])
+
   const loadMore = useCallback(() => {
     const next = page + 1
     setPage(next)
@@ -123,8 +142,8 @@ export function useSignals(opts: UseSignalsOptions = {}) {
 
       if (!signal) return { signal: null, error: 'Failed to save signal (empty response).' }
 
-      setSignals(prev => [signal as Signal, ...prev])
-      setTotal(prev => prev + 1)
+      setSignals(prev => [signal as Signal, ...prev.filter(s => s._id !== signal?._id)])
+      if (!(signal as Signal & { replayed?: boolean }).replayed) setTotal(prev => prev + 1)
       return { signal }
     } catch (e: any) {
       return { signal: null, error: e?.message ? String(e.message) : 'Network error while saving signal.' }
@@ -133,7 +152,7 @@ export function useSignals(opts: UseSignalsOptions = {}) {
     }
   }, [])
 
-  const uploadFile = useCallback(async (file: File, notes?: string): Promise<{ signal: Signal | null; error?: string }> => {
+  const uploadFile = useCallback(async (file: File, notes?: string, tags: string[] = [], collectionIds: string[] = []): Promise<{ signal: Signal | null; error?: string }> => {
     setSaving(true)
     try {
       const apiKey = typeof window !== 'undefined' ? window.localStorage.getItem('sutra_openai_api_key') ?? undefined : undefined
@@ -143,6 +162,8 @@ export function useSignals(opts: UseSignalsOptions = {}) {
 
       const formData = new FormData()
       formData.append('file', file)
+      tags.forEach(tag => formData.append('tags', tag))
+      collectionIds.forEach(id => formData.append('collectionIds', id))
       if (notes?.trim()) formData.append('notes', notes.trim())
 
       const headers: Record<string, string> = {}

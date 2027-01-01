@@ -116,12 +116,31 @@ export default function AccountPage() {
 
   const handleExportJson = async () => {
     try {
-      const res = await fetch('/api/signals?limit=10000')
-      const data = await res.json()
-      const blob = new Blob([JSON.stringify(data.data, null, 2)], { type: 'application/json' })
+      const response = await fetch('/api/collections', { cache: 'no-store' })
+      if (!response.ok) throw Error()
+      const collections = await response.json()
+      const signals = []
+      let total: number | undefined
+      for (let page = 1; ; page++) {
+        const res = await fetch('/api/signals?limit=25&page=' + page, { cache: 'no-store' })
+        if (!res.ok) throw Error()
+        const data = await res.json()
+        total ??= data.total
+        if (total !== data.total || !Array.isArray(data.data)) throw Error()
+        signals.push(...data.data)
+        if (!data.hasMore) break
+        if (!data.data.length) throw Error()
+      }
+      if (signals.length !== total || new Set(signals.map(s => s._id)).size !== total) throw Error()
+      const payload = { version: 2, exportedAt: new Date().toISOString(), collections, signals }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
-      const a = document.createElement('a'); a.href = url; a.download = `sutra-export-${Date.now()}.json`; a.click()
-      toast('Export started ✓')
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'sutra-library-' + Date.now() + '.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 30000)
+      toast('Exported ' + total + ' signals and ' + collections.length + ' collections')
     } catch { toast('Export failed', 'error') }
   }
 
@@ -442,7 +461,7 @@ export default function AccountPage() {
                 <div style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--r)', padding: 16, marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 2 }}>Export all signals</div>
-                    <div style={{ fontSize: 11, color: 'var(--text3)' }}>Download your entire library as JSON</div>
+                    <div style={{ fontSize: 11, color: 'var(--text3)' }}>All signals, notes and collections as JSON. External files are linked.</div>
                   </div>
                   <button className="form-save" onClick={handleExportJson}>Export JSON</button>
                 </div>

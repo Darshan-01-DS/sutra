@@ -6,6 +6,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,5 +20,14 @@ jobs:
           cache: npm
       - run: npm ci --legacy-peer-deps --no-audit
       - run: npm run type-check
-      - run: npm test --if-present
+      - run: node --experimental-strip-types tests/evidence.mjs
       - run: npm run build
+      - name: Check authentication and library isolation with synthetic accounts
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/sutra_ci
+          AUTH_URL: http://127.0.0.1:3100
+        run: |
+          export AUTH_SECRET="$(openssl rand -hex 32)"
+          npm start -- --hostname 127.0.0.1 --port 3100 &
+          curl --retry 10 --retry-delay 2 --retry-connrefused --fail http://127.0.0.1:3100/api/health
+          node tests/library.mjs

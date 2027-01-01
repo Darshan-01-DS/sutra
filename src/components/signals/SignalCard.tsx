@@ -72,11 +72,12 @@ export function SignalCard({
 
   const handleAddResurface = async (e: React.MouseEvent) => {
     e.stopPropagation()
-    await fetch(`/api/signals/${signal._id}`, {
+    const result = await fetch(`/api/signals/${signal._id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ addedToResurface: true, resurfaceNote }),
-    })
+    }).catch(() => null)
+    if (!result?.ok) { window.alert('Could not schedule this review. Please try again.'); return }
     setShowResurface(false)
     onRefresh()
   }
@@ -209,10 +210,13 @@ export function SignalCard({
         <div className="card-title">{signal.title}</div>
         <div className="card-source">
           {signal.source}
+          {signal.processing === 'retry' && ' · Saved · Retry available'}
+          {['pending','working'].includes(signal.processing || '') && ' · Saved · Processing'}
           {signal.readTime && ` · ${signal.readTime}`}
           {signal.duration && ` · ${signal.duration}`}
           {signal.pageCount && ` · ${signal.pageCount}p`}
         </div>
+        {signal.cue && <div className="card-cue">{signal.cue}</div>}
         {signal.tags.length > 0 && (
           <div className="card-tags-row">
             {signal.tags.slice(0, 3).map(tag => (

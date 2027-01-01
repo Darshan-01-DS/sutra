@@ -15,7 +15,7 @@ interface RightPanelProps {
   stats: StatsData | null
   statsLoading: boolean
   onTopicClick: (topic: string) => void
-  onQuickSave: (data: { url?: string; content?: string; type?: SignalType }) => void
+  onQuickSave: (data: { url?: string; content?: string; type?: SignalType }) => Promise<string | null>
   onOpenGraphFullscreen: () => void
   onOpenDrawer?: (id: string) => void
   saving: boolean
@@ -35,18 +35,13 @@ export function RightPanel({
     return () => clearTimeout(t)
   }, [tweetMsg])
 
-  const handleQuickSave = () => {
+  const handleQuickSave = async () => {
     if (!quickUrl.trim()) return
     const isUrl = /^https?:\/\//.test(quickUrl.trim())
-    if (isUrl) {
-      onQuickSave({ url: quickUrl.trim() })
-    } else {
-      onQuickSave({ content: quickUrl.trim() })
-    }
-    setQuickUrl('')
+    if (await onQuickSave(isUrl ? { url: quickUrl.trim() } : { content: quickUrl.trim() })) setQuickUrl('')
   }
 
-  const handleTweetSave = () => {
+  const handleTweetSave = async () => {
     const u = quickUrl.trim()
     if (!u) {
       setTweetMsg('Paste a Twitter/X URL first')
@@ -56,7 +51,7 @@ export function RightPanel({
       setTweetMsg('Not a Twitter/X URL')
       return
     }
-    onQuickSave({ url: u, type: 'tweet' })
+    if (!await onQuickSave({ url: u, type: 'tweet' })) return
     setQuickUrl('')
     setTweetMsg('Tweet saved!')
   }

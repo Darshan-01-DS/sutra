@@ -207,7 +207,7 @@ DOCUMENT CONTEXT:
 ${context}`
 
     // Call LLM
-    const llmBaseUrl = apiKey ? (baseUrl || 'https://api.openai.com/v1') : 'https://openrouter.ai/api/v1'
+    const llmBaseUrl = targetProvider === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1'
     const llmModel = apiKey ? (modelName || 'gpt-4o-mini') : 'openai/gpt-4o-mini'
 
     let answer = ''

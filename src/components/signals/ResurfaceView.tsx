@@ -1,161 +1,79 @@
 'use client'
-// src/components/signals/ResurfaceView.tsx
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { Signal } from '@/types'
-import { timeAgo } from '@/lib/utils'
 
-interface ResurfaceViewProps {
-  onOpenDrawer: (id: string) => void
-  onRefresh: () => void
-}
+interface Props { onOpenDrawer: (id: string) => void; onRefresh: () => void }
 
-export function ResurfaceView({ onOpenDrawer, onRefresh }: ResurfaceViewProps) {
-  const [manual, setManual] = useState<Signal[]>([])
-  const [ai, setAi] = useState<Signal[]>([])
+export function ResurfaceView({ onOpenDrawer, onRefresh }: Props) {
+  const [items, setItems] = useState<Signal[]>([])
+  const [round, setRound] = useState(0)
   const [loading, setLoading] = useState(true)
-
-  const fetchQueue = () => {
-    setLoading(true)
-    fetch('/api/resurface')
-      .then(r => r.json())
-      .then(data => {
-        setManual(data.manualQueue || [])
-        setAi(data.aiQueue || [])
-        setLoading(false)
-      })
-      .catch(() => setLoading(false))
-  }
-
+  const [busy, setBusy] = useState(false)
+  const [reveal, setReveal] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   useEffect(() => {
-    fetchQueue()
-  }, [])
+    const ac = new AbortController()
+    setLoading(true)
+    setError('')
+    setMessage('')
+    fetch('/api/resurface', { signal: ac.signal }).then(async r => {
+      if (!r.ok) throw Error()
+      const data = await r.json()
+      if (!ac.signal.aborted) setItems(data.items)
+    }).catch(() => { if (!ac.signal.aborted) setError('Could not load this review. Check your connection or sign in again.') })
+      .finally(() => { if (!ac.signal.aborted) setLoading(false) })
+    return () => ac.abort()
+  }, [round])
 
-  const handleRemoveManual = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation()
-    await fetch(`/api/signals/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ addedToResurface: false, resurfaceNote: '' })
-    })
-    setManual(prev => prev.filter(s => s._id !== id))
-    onRefresh()
+  const current = items[0]
+  async function rate(review: string) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const res = await fetch('/api/signals/' + current._id, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ review }),
+      })
+      if (!res.ok) throw Error()
+      const data = await res.json()
+      setMessage(review === 'dismiss' ? 'Hidden from reviews. Add it back from your library anytime.' :
+        'Next review on ' + new Date(data.sm2NextReviewAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '.')
+      setReveal(false)
+      setItems(list => list.slice(1))
+      onRefresh()
+    } catch { setError('Your choice was not saved. Try again.') }
+    finally { setBusy(false) }
   }
 
-  if (loading) {
-    return (
-      <div className="resurface-view" style={{ padding: '40px 60px' }}>
-        <div style={{ fontSize: 24, fontWeight: 500, marginBottom: 40 }}>Resurface Queue</div>
-        <div className="skeleton" style={{ height: 180, borderRadius: 16, marginBottom: 16 }} />
-        <div className="skeleton" style={{ height: 180, borderRadius: 16 }} />
+  return <section className="study" aria-labelledby="review-title">
+    <div className="study-label">RESURFACE · {loading ? 'Loading' : items.length + ' left in this set'}</div>
+    <h1 id="review-title">A moment to remember</h1>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+    {!loading && !current && <div className="study-paper">
+      {!error && <h2>{message ? 'Set complete' : 'Nothing due right now'}</h2>}
+      <p>{message ? 'You can stop here or check for another set.' : 'Choose ↺ on a saved item to add it to your next review.'}</p>
+      <button className="btn-ghost" onClick={() => setRound(n => n + 1)}>{error ? 'Try again' : 'Check for more'}</button>
+    </div>}
+    {!loading && current && <article className="study-paper" key={current._id}>
+      <div className="study-label">{current.addedToResurface ? 'Chosen by you' : 'Due for review'} · {current.source || current.type}</div>
+      <h2>{current.title}</h2>
+      {(current.resurfaceNote || current.cue) && <blockquote>{current.resurfaceNote || current.cue}</blockquote>}
+      <p>What idea did you want to keep? Where could you use it?</p>
+      {reveal ? <>
+        <div className="study-extract">{current.content?.slice(0,1200) || current.summary || 'Open the source to check what you remember.'}</div>
+        <div className="study-row">
+          <button className="btn-primary" disabled={busy} onClick={() => rate('remembered')}>I remembered</button>
+          <button className="btn-ghost" disabled={busy} onClick={() => rate('again')}>Practice tomorrow</button>
+        </div>
+      </> : <button className="btn-primary" onClick={() => setReveal(true)}>Reveal passage</button>}
+      <div className="study-row">
+        <button className="btn-ghost" onClick={() => onOpenDrawer(current._id)}>Open source ↗</button>
+        <button className="btn-ghost" disabled={busy} onClick={() => rate('snooze')}>In 3 days</button>
+        <button className="btn-ghost" disabled={busy} onClick={() => rate('dismiss')}>Hide from reviews</button>
       </div>
-    )
-  }
-
-  const total = manual.length + ai.length
-
-  if (total === 0) {
-    return (
-      <div className="resurface-view" style={{ padding: '80px 60px', textAlign: 'center' }}>
-        <div style={{ fontSize: 48, opacity: 0.2, marginBottom: 24 }}>◈</div>
-        <div style={{ fontSize: 20, fontWeight: 500, marginBottom: 12 }}>Your resurface queue is empty</div>
-        <div style={{ color: 'var(--text3)', maxWidth: 400, margin: '0 auto', lineHeight: 1.5 }}>
-          When you find something you want to revisit later, click ↺ on any signal to add it here.
-        </div>
-      </div>
-    )
-  }
-
-  const typeIcons: Record<string, string> = {
-    article: '▤', tweet: '𝕏', video: '▶', pdf: '⬚', image: '⊡', note: '✎',
-  }
-  const typeColors: Record<string, string> = {
-    article: '#9B8FF5', tweet: '#4ECDC4', video: '#E8705A', pdf: '#C9A96E', image: '#6BCB77', note: '#C9A96E',
-  }
-
-  const renderCard = (s: Signal, isManual: boolean) => {
-    const c = typeColors[s.type] ?? '#9B8FF5'
-    return (
-      <div
-        key={s._id}
-        onClick={() => onOpenDrawer(s._id)}
-        style={{
-          background: 'var(--bg3)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--r-lg)',
-          padding: 24,
-          marginBottom: 16,
-          cursor: 'pointer',
-          transition: 'all 0.2s',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span style={{ color: c, background: `${c}20`, padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
-              {typeIcons[s.type]} {s.type.toUpperCase()}
-            </span>
-            <span style={{ fontSize: 12, color: 'var(--text3)' }}>{timeAgo(s.createdAt)}</span>
-          </div>
-          {isManual && (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="btn-ghost" style={{ fontSize: 11, padding: '4px 12px' }} onClick={e => handleRemoveManual(e, s._id)}>
-                Done — remove
-              </button>
-            </div>
-          )}
-        </div>
-        
-        <div style={{ fontSize: 18, fontWeight: 500, marginBottom: 8 }}>{s.title}</div>
-        
-        {isManual && s.resurfaceNote && (
-          <div style={{ background: 'var(--accent-bg)', color: 'var(--accent)', padding: '8px 12px', borderRadius: 8, fontSize: 13, marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span>↺</span> {s.resurfaceNote}
-          </div>
-        )}
-
-        {!isManual && (
-          <div style={{ color: 'var(--text2)', fontSize: 13, marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span>✨</span> You saved this 2 weeks ago and haven't viewed it recently.
-          </div>
-        )}
-
-        {s.summary && <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16, lineHeight: 1.5 }}>{s.summary.slice(0, 180)}...</div>}
-
-        <div style={{ display: 'flex', gap: 8 }}>
-          {s.tags.slice(0, 4).map(t => (
-            <span key={t} style={{ fontSize: 11, background: 'var(--bg5)', color: 'var(--text2)', padding: '2px 8px', borderRadius: 12 }}>#{t}</span>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="resurface-view" style={{ padding: '40px 60px', maxWidth: 800, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 40 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 500, margin: 0 }}>Resurface Queue</h1>
-        <span style={{ background: 'var(--accent)', color: '#000', padding: '2px 8px', borderRadius: 12, fontSize: 12, fontWeight: 600 }}>
-          {total}
-        </span>
-      </div>
-
-      {manual.length > 0 && (
-        <div style={{ marginBottom: 48 }}>
-          <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ color: 'var(--accent)' }}>📌</span> Manually added
-          </div>
-          {manual.map(s => renderCard(s, true))}
-        </div>
-      )}
-
-      {ai.length > 0 && (
-        <div>
-          <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ color: 'var(--teal)' }}>✨</span> AI suggested
-          </div>
-          {ai.map(s => renderCard(s, false))}
-        </div>
-      )}
-    </div>
-  )
+    </article>}
+  </section>
 }
